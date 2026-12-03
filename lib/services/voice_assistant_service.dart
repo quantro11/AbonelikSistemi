@@ -280,7 +280,7 @@ class VoiceAssistantService {
     try {
       final spoken = await _channel.invokeMethod<String>('startVoiceListening');
       if (spoken == null || spoken.trim().isEmpty) return null;
-      return executeCommand(
+      return await executeCommand(
         spoken,
         source: 'in_app_voice',
         speakReply: true,
