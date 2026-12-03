@@ -31,6 +31,8 @@ Paket kimliği: `com.quantro.subscription_manager`
 | **Akıllı Yerel Bildirimler** | Her aboneliğin kendi **hatırlatma gününe (1/3/7 gün önce)** göre günlük kontrol + ücretsiz deneme bitiş uyarısı + bildirime dokununca derin bağlantı. |
 | **Tam Veri Taşınabilirliği** | **JSON v2 tam yedekleme** (abonelikler + ödemeler + fiyat geçmişi; değiştir/birleştir), **CSV içe/dışa aktarma**, **Takvim (.ics) dışa aktarma** ve çevrimdışı özel döviz kurları (TRY / USD / EUR). |
 
+> Platformlardan veri alma sınırları ve güvenli içe aktarma planı: [docs/PLATFORM_IMPORT.md](docs/PLATFORM_IMPORT.md). Apple/Google API'leri tüm üçüncü taraf aboneliklerini tek seferde vermez; hesap erişimi yalnızca açık OAuth izniyle yapılmalıdır.
+
 ---
 
 ## Proje Yapısı

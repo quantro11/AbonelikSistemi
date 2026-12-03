@@ -742,7 +742,10 @@ struct SubscriptionAppShortcuts: AppShortcutsProvider {
                 "\(.applicationName) içinde \(\.$subscription) aboneliğini sil",
                 "\(.applicationName) uygulamasında \(\.$subscription) aboneliğini sil",
                 "\(\.$subscription) aboneliğini \(.applicationName) ile sil",
-                "Delete \(\.$subscription) subscription in \(.applicationName)"
+                "Delete \(\.$subscription) subscription in \(.applicationName)",
+                "\(.applicationName) içinde \(\.$subscription) aboneliğini kaldır",
+                "\(.applicationName) uygulamasında \(\.$subscription) aboneliğini kaldır",
+                "\(\.$subscription) aboneliğini \(.applicationName) ile kaldır"
             ],
             shortTitle: "Aboneliği Sil",
             systemImageName: "trash.fill"

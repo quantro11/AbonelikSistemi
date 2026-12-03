@@ -57,6 +57,21 @@ void main() {
     },
   );
 
+  test('Siri “YouTube aboneliğini kaldır” komutunu tam yetkiyle yürütür',
+      () async {
+    final service = VoiceAssistantService.instance;
+    await service.executeCommand('YouTube aboneliği ekle', source: 'siri');
+
+    final result = await service.executeCommand(
+      'Hey Siri, Abonelik Yöneticisindeki YouTube aboneliğimi kaldır',
+      source: 'siri',
+    );
+
+    expect(result.success, isTrue);
+    expect(result.action, AssistantActionType.deleteSubscription);
+    expect(await AppDatabase.instance.getSubscriptions(), isEmpty);
+  });
+
   test(
     'Google Assistant derin bağlantısı ile ekleme, fiyat güncelleme, zam analizi, ödeme ve iptal döngüsü',
     () async {
