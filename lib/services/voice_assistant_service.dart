@@ -277,14 +277,9 @@ class VoiceAssistantService {
   /// Cihazın yerel ses tanıma ekranını (Android Google Ses / iOS SFSpeech)
   /// başlatır, tanınan Türkçe metni alır ve komutu anında yürütür.
   Future<AssistantExecutionResult?> listenAndExecute() async {
+    String? spoken;
     try {
-      final spoken = await _channel.invokeMethod<String>('startVoiceListening');
-      if (spoken == null || spoken.trim().isEmpty) return null;
-      return await executeCommand(
-        spoken,
-        source: 'in_app_voice',
-        speakReply: true,
-      );
+      spoken = await _channel.invokeMethod<String>('startVoiceListening');
     } on PlatformException catch (e) {
       return AssistantExecutionResult(
         success: false,
@@ -306,6 +301,14 @@ class VoiceAssistantService {
         executedAt: DateTime.now(),
       );
     }
+
+    final command = spoken;
+    if (command == null || command.trim().isEmpty) return null;
+    return executeCommand(
+      command,
+      source: 'in_app_voice',
+      speakReply: true,
+    );
   }
 
   /// Metni işletim sisteminin yerleşik TTS motoruyla Türkçe seslendirir.
