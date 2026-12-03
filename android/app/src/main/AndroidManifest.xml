@@ -5,6 +5,19 @@
     <!-- Cihaz yeniden başlatıldığında zamanlanmış hatırlatmaların korunması -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
 
+    <!-- Android 11+ paket görünürlüğü: Google Ses Tanıma ve TTS servisleri -->
+    <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
+
     <application
         android:label="Abonelik Yöneticisi"
         android:name="${applicationName}"
@@ -20,9 +33,48 @@
             <meta-data
                 android:name="io.flutter.embedding.android.NormalTheme"
                 android:resource="@style/NormalTheme" />
+
+            <!-- Google Assistant App Actions ve Statik Kısayollar -->
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+
+            <!-- Google Assistant Sesli Arama ("Abonelik Yöneticisi'nde ... ara") -->
+            <intent-filter>
+                <action android:name="com.google.android.gms.actions.SEARCH_ACTION"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+            </intent-filter>
+
+            <!-- Google Assistant Sesli Not / Komut Gönderimi -->
+            <intent-filter>
+                <action android:name="com.google.android.gms.actions.CREATE_NOTE"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="text/plain"/>
+            </intent-filter>
+
+            <!-- Özel URI Derin Bağlantıları (Google Assistant, Kısayollar, Widget) -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="subscriptionmanager"/>
+                <data android:scheme="abonelikyoneticisi"/>
+            </intent-filter>
+
+            <!-- Web / HTTPS Derin Bağlantıları -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data
+                    android:scheme="https"
+                    android:host="quantro11.github.io"
+                    android:pathPrefix="/AbonelikSistemi/assistant"/>
             </intent-filter>
         </activity>
 

@@ -227,7 +227,7 @@ jobs:
 
           zip -rq "${ZIP_FILE}" \
             app-release.apk \
-            lib test pubspec.yaml README.md PRIVACY_POLICY.md LICENSE \
+            lib test pubspec.yaml README.md PRIVACY_POLICY.md LICENSE ios \
             android -x "android/build/*" "android/app/build/*" "android/.gradle/*" "android/key.properties" "android/app/upload-keystore.jks"
           rm -f ./app-release.apk
 
@@ -248,3 +248,33 @@ jobs:
         with:
           files: release-assets/*
           generate_release_notes: true
+
+  ios-siri-verify:
+    name: Verify iOS Siri AppIntents Build (No-Codesign)
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generate iOS platform scaffolding (preserving Siri AppDelegate & Info.plist)
+        run: |
+          flutter create --org com.quantro --project-name subscription_manager --platforms=ios .
+          rm -f test/widget_test.dart
+          if [ -f ios/Podfile ]; then
+            sed -i '' "s/# platform :ios, '[^']*'/platform :ios, '15.0'/" ios/Podfile
+            sed -i '' "s/platform :ios, '1[1234]\.0'/platform :ios, '15.0'/" ios/Podfile
+          fi
+          sed -i '' 's/IPHONEOS_DEPLOYMENT_TARGET = 1[1234]\.0;/IPHONEOS_DEPLOYMENT_TARGET = 15.0;/g' ios/Runner.xcodeproj/project.pbxproj
+
+      - name: Fetch dependencies
+        run: flutter pub get
+
+      - name: Build iOS Runner with Siri AppIntents (--no-codesign)
+        run: flutter build ios --release --no-codesign

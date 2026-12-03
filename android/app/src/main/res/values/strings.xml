@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Abonelik Yöneticisi</string>
+
+    <!-- Google Assistant & Başlatıcı Statik Kısayol Etiketleri -->
+    <string name="shortcut_voice_short">Sesli Komut</string>
+    <string name="shortcut_voice_long">Sesli asistan ile komut çalıştır</string>
+
+    <string name="shortcut_summary_short">Aylık Gider</string>
+    <string name="shortcut_summary_long">Aylık toplam abonelik giderini sorgula</string>
+
+    <string name="shortcut_upcoming_short">Yaklaşanlar</string>
+    <string name="shortcut_upcoming_long">Yaklaşan abonelik ödemelerini göster</string>
+
+    <string name="shortcut_add_short">Abonelik Ekle</string>
+    <string name="shortcut_add_long">Yeni abonelik ekle</string>
+</resources>

@@ -1,0 +1,162 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <!-- 1. Google Assistant Yerleşik Niyet: Özellik / Ekran Açma (OPEN_APP_FEATURE) -->
+    <capability android:name="actions.intent.OPEN_APP_FEATURE">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="subscriptionmanager://assistant?bii=open_feature&amp;source=google_assistant"
+            android:targetClass="com.quantro.subscription_manager.MainActivity"
+            android:targetPackage="com.quantro.subscription_manager">
+            <parameter
+                android:name="feature"
+                android:key="feature" />
+        </intent>
+    </capability>
+
+    <!-- 2. Google Assistant Yerleşik Niyet: Arama ve Sorgulama (GET_THING) -->
+    <capability android:name="actions.intent.GET_THING">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="subscriptionmanager://assistant?bii=get_thing&amp;source=google_assistant"
+            android:targetClass="com.quantro.subscription_manager.MainActivity"
+            android:targetPackage="com.quantro.subscription_manager">
+            <parameter
+                android:name="thing.name"
+                android:key="thing_name" />
+        </intent>
+    </capability>
+
+    <!-- 3. Google Assistant Yerleşik Niyet: Kayıt Ekleme (CREATE_THING) -->
+    <capability android:name="actions.intent.CREATE_THING">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="subscriptionmanager://assistant?bii=create_thing&amp;source=google_assistant"
+            android:targetClass="com.quantro.subscription_manager.MainActivity"
+            android:targetPackage="com.quantro.subscription_manager">
+            <parameter
+                android:name="thing.name"
+                android:key="thing_name" />
+        </intent>
+    </capability>
+
+    <!-- 4. Google Assistant Özel Niyet: Abonelik Silme ("YouTube aboneliğini sil") -->
+    <capability
+        android:name="custom.actions.intent.DELETE_SUBSCRIPTION"
+        app:queryPatterns="@array/queries_delete_subscription">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="subscriptionmanager://assistant?action=delete&amp;source=google_assistant"
+            android:targetClass="com.quantro.subscription_manager.MainActivity"
+            android:targetPackage="com.quantro.subscription_manager">
+            <parameter
+                android:name="subscription_name"
+                android:key="subscription_name" />
+        </intent>
+    </capability>
+
+    <!-- 5. Google Assistant Özel Niyet: Abonelik İptal Etme -->
+    <capability
+        android:name="custom.actions.intent.CANCEL_SUBSCRIPTION"
+        app:queryPatterns="@array/queries_cancel_subscription">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="subscriptionmanager://assistant?action=cancel&amp;source=google_assistant"
+            android:targetClass="com.quantro.subscription_manager.MainActivity"
+            android:targetPackage="com.quantro.subscription_manager">
+            <parameter
+                android:name="subscription_name"
+                android:key="subscription_name" />
+        </intent>
+    </capability>
+
+    <!-- 6. Google Assistant Özel Niyet: Tam Yetkili Serbest Komut -->
+    <capability
+        android:name="custom.actions.intent.EXECUTE_VOICE_COMMAND"
+        app:queryPatterns="@array/queries_execute_command">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="subscriptionmanager://assistant?source=google_assistant"
+            android:targetClass="com.quantro.subscription_manager.MainActivity"
+            android:targetPackage="com.quantro.subscription_manager">
+            <parameter
+                android:name="voice_command"
+                android:key="voice_command" />
+        </intent>
+    </capability>
+
+    <!-- Statik Kısayollar ve Google Assistant Satır İçi Envanter Bağlamaları -->
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="voice_assistant"
+        android:shortcutLongLabel="@string/shortcut_voice_long"
+        android:shortcutShortLabel="@string/shortcut_voice_short">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="subscriptionmanager://assistant?listen=1&amp;source=shortcut"
+            android:targetClass="com.quantro.subscription_manager.MainActivity"
+            android:targetPackage="com.quantro.subscription_manager" />
+        <capability-binding android:key="actions.intent.OPEN_APP_FEATURE">
+            <parameter-binding
+                android:key="feature"
+                android:value="@array/feature_voice_assistant_synonyms" />
+        </capability-binding>
+    </shortcut>
+
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="monthly_summary"
+        android:shortcutLongLabel="@string/shortcut_summary_long"
+        android:shortcutShortLabel="@string/shortcut_summary_short">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="subscriptionmanager://assistant?action=monthly_summary&amp;source=google_assistant"
+            android:targetClass="com.quantro.subscription_manager.MainActivity"
+            android:targetPackage="com.quantro.subscription_manager" />
+        <capability-binding android:key="actions.intent.OPEN_APP_FEATURE">
+            <parameter-binding
+                android:key="feature"
+                android:value="@array/feature_monthly_summary_synonyms" />
+        </capability-binding>
+    </shortcut>
+
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="upcoming_renewals"
+        android:shortcutLongLabel="@string/shortcut_upcoming_long"
+        android:shortcutShortLabel="@string/shortcut_upcoming_short">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="subscriptionmanager://assistant?action=upcoming&amp;source=google_assistant"
+            android:targetClass="com.quantro.subscription_manager.MainActivity"
+            android:targetPackage="com.quantro.subscription_manager" />
+        <capability-binding android:key="actions.intent.OPEN_APP_FEATURE">
+            <parameter-binding
+                android:key="feature"
+                android:value="@array/feature_upcoming_synonyms" />
+        </capability-binding>
+    </shortcut>
+
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="add_subscription"
+        android:shortcutLongLabel="@string/shortcut_add_long"
+        android:shortcutShortLabel="@string/shortcut_add_short">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="subscriptionmanager://assistant?action=open&amp;screen=add&amp;source=google_assistant"
+            android:targetClass="com.quantro.subscription_manager.MainActivity"
+            android:targetPackage="com.quantro.subscription_manager" />
+        <capability-binding android:key="actions.intent.OPEN_APP_FEATURE">
+            <parameter-binding
+                android:key="feature"
+                android:value="@array/feature_add_subscription_synonyms" />
+        </capability-binding>
+    </shortcut>
+
+</shortcuts>

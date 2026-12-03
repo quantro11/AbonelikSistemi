@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Subscription Manager</string>
+
+    <string name="shortcut_voice_short">Voice Command</string>
+    <string name="shortcut_voice_long">Run voice assistant command</string>
+
+    <string name="shortcut_summary_short">Monthly Spend</string>
+    <string name="shortcut_summary_long">Check total monthly subscription spend</string>
+
+    <string name="shortcut_upcoming_short">Upcoming Bills</string>
+    <string name="shortcut_upcoming_long">Check upcoming subscription renewals</string>
+
+    <string name="shortcut_add_short">Add Subscription</string>
+    <string name="shortcut_add_long">Add a new subscription</string>
+</resources>

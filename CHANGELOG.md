@@ -2,6 +2,14 @@
 
 Bu proje [Semantic Versioning](https://semver.org/) standartlarını takip eder.
 
+## [2.2.0] — 2026-12-03 (Siri & Google Asistan Tam Yetki Sürümü)
+
+### Yeni Özellikler
+- **Apple Siri & Kestirmeler Entegrasyonu (`ios/Runner/AppDelegate.swift`):** iOS 16.4+ `AppIntents`, `EntityStringQuery` ve `AppShortcutsProvider` ile *"Hey Siri, Abonelik Yöneticisi içinde YouTube aboneliğini sil"*, ekle, iptal et, aktifleştir, ödeme kaydet, aylık gideri ve yaklaşan ödemeleri sorgula, ekran aç ve serbest doğal dil komutu çalıştır yetenekleri eklendi.
+- **Google Assistant App Actions & Dinamik Kısayollar (`android/`):** `res/xml/shortcuts.xml` (`OPEN_APP_FEATURE`, `GET_THING`, `CREATE_THING` ve özel silme/iptal/komut niyetleri), `ShortcutManager` dinamik abonelik kısayolları, `SEARCH_ACTION` / `CREATE_NOTE` sesli intent filtreleri ve yerel Türkçe `RecognizerIntent` + `TextToSpeech` köprüsü eklendi.
+- **Tam Yetkili Doğal Dil Komut Motoru (`lib/services/`):** Türkçe çekim eklerini, marka kısaltmalarını ve fonetik telaffuzları tanıyan bulanık eşleştirici ile abonelik silme, toplu temizleme, şablondan/özel tutarla ekleme, fiyat/ad/döngü güncelleme, ödeme kaydı/geri alma, bütçe/kur/para birimi/tema/bildirim yönetimi, dışa aktarma ve finansal analiz sorgularının tamamı desteklendi.
+- **Uygulama İçi Sesli Asistan Merkezi & Canlı PWA Desteği:** `VoiceAssistantScreen` (yetki ve PIN atlama anahtarları, canlı mikrofon/metin konsolu, kısayol sabitleme ve son 25 komut denetim geçmişi) ile `docs/app.html` Web Speech + URL komutu (`?q=...`) desteği eklendi.
+
 ## [2.1.0] — 2026-11-22 (Google Play Store Uyum Sürümü)
 
 ### Google Play Politika ve Teknik Uyumu

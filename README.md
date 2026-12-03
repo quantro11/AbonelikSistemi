@@ -1,4 +1,4 @@
-# Abonelik Yöneticisi (`AbonelikSistemi` v2.1)
+# Abonelik Yöneticisi (`AbonelikSistemi` v2.2)
 
 [![Build & Release](https://github.com/quantro11/AbonelikSistemi/actions/workflows/build-apk.yml/badge.svg)](https://github.com/quantro11/AbonelikSistemi/actions/workflows/build-apk.yml)
 [![Latest Release](https://img.shields.io/github/v/release/quantro11/AbonelikSistemi?label=S%C3%BCr%C3%BCm)](https://github.com/quantro11/AbonelikSistemi/releases/latest)
@@ -16,10 +16,11 @@ Paket kimliği: `com.quantro.subscription_manager`
 
 ---
 
-## Özellikler (`v2.0.0`)
+## Özellikler (`v2.2.0`)
 
 | Modül | Özellikler |
 | :--- | :--- |
+| **Siri & Google Asistan (Tam Yetki)** | **Apple Siri (`AppIntents` & `AppShortcutsProvider`)** ve **Google Assistant (`App Actions` `shortcuts.xml` + Dinamik Kısayollar)** ile sesle abonelik silme (*"Hey Siri, Abonelik Yöneticisi içinde YouTube aboneliğini sil"*), ekleme, iptal/yeniden aktifleştirme, fiyat/bütçe/kur güncelleme, ödeme kaydetme ve tüm finansal sorgular. |
 | **Ana Ekran (Dashboard)** | Büyük puntolu aylık toplam gider, aylık bütçe ilerleme çubuğu ve aşım uyarısı, arama, kategori filtreleri, **sıralama (Yaklaşan / En Pahalı / A–Z)**, iptal/geri alma ve bildirim izin banner'ı. |
 | **Tek Dokunuşla Şablonlar** | Netflix, Spotify, YouTube Premium, Amazon Prime, Disney+, iCloud+, Google One, ChatGPT Plus, Claude Pro, GitHub Copilot, Xbox Game Pass ve daha fazlası dahil **16 hazır servis şablonu**. |
 | **4 Haneli PIN Kilidi** | Cihaz içi rastgele tuzlu **SHA-256** özetleme, 5 hatalı denemede 30 sn koruma kilidi ve arka planda 30 sn sonra otomatik yeniden kilitleme. |
@@ -54,8 +55,11 @@ AbonelikSistemi/
 │   │   ├── insights_screen.dart          # Zam analizi, 12 aylık projeksiyon, donut ve harcama
 │   │   ├── calendar_screen.dart          # Aylık yenileme takvimi
 │   │   ├── settings_screen.dart          # Tema, kur, PIN kilidi, bütçe, bildirim ve yedekleme
-│   │   └── pin_lock_screen.dart          # 4 haneli PIN giriş/kurulum/kaldırma ekranı
+│   │   ├── pin_lock_screen.dart          # 4 haneli PIN giriş/kurulum/kaldırma ekranı
+│   │   └── voice_assistant_screen.dart   # Siri, Google Asistan ve tam yetkili sesli komut merkezi
 │   ├── services/
+│   │   ├── assistant_command_parser.dart # Türkçe/İngilizce doğal dil komut çözümleyici ve bulanık eşleştirici
+│   │   ├── voice_assistant_service.dart  # Tam yetkili komut yürütücü ve yerel MethodChannel köprüsü
 │   │   ├── notification_service.dart     # Yerel bildirimler ve arka plan servisi
 │   │   ├── pin_lock_service.dart         # Tuzlu SHA-256 PIN doğrulama ve kilitleme
 │   │   ├── analytics_service.dart        # Zam tespiti ve 12 aylık nakit projeksiyonu
@@ -63,8 +67,9 @@ AbonelikSistemi/
 │   │   └── widget_service.dart           # Android App Widget köprüsü
 │   ├── theme/theme_controller.dart       # Açık/koyu/sistem tema yöneticisi
 │   └── widgets/empty_state.dart          # Ortak boş durum bileşeni
-├── android/                              # Manifest, uygulama ikonları, splash ve Kotlin App Widget
-├── test/                                 # 8 kapsamlı birim test dosyası (SQLite FFI, PIN, Analiz, Export)
+├── android/                              # Manifest, Google Assistant shortcuts.xml, MainActivity ve App Widget
+├── ios/                                  # Siri AppIntents, AppShortcutsProvider ve Info.plist yapılandırması
+├── test/                                 # Kapsamlı birim testleri (SQLite FFI, Asistan NLU, PIN, Analiz, Export)
 ├── docs/                                 # Tanıtım/indirme sitesi (index.html, privacy.html) ve Yayın Rehberi
 ├── .github/workflows/                    # Sıkı CI: analyze + test + Release APK & Play Store AAB
 ├── PRIVACY_POLICY.md                     # Türkçe + İngilizce Gizlilik Politikası

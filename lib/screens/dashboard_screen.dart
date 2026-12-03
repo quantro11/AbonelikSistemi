@@ -9,6 +9,7 @@ import '../database/app_database.dart';
 import '../models/categories.dart';
 import '../models/subscription.dart';
 import '../services/notification_service.dart';
+import '../services/voice_assistant_service.dart';
 import '../services/widget_service.dart';
 import '../widgets/empty_state.dart';
 import 'add_subscription_screen.dart';
@@ -16,6 +17,7 @@ import 'calendar_screen.dart';
 import 'insights_screen.dart';
 import 'settings_screen.dart';
 import 'subscription_detail_screen.dart';
+import 'voice_assistant_screen.dart';
 
 /// Ana ekran: aylık toplam gider + yaklaşan ödemeler + kategori filtreleri.
 class DashboardScreen extends StatefulWidget {
@@ -42,17 +44,26 @@ class _DashboardScreenState extends State<DashboardScreen> {
   double _monthlyBudget = 0;
   bool _notificationsDisabled = false;
   bool _loading = true;
+  StreamSubscription<AssistantExecutionResult>? _assistantSub;
 
   @override
   void initState() {
     super.initState();
     _loadData();
+    _assistantSub = VoiceAssistantService.instance.results.listen((res) {
+      _loadData();
+      if (!mounted || res.source == 'in_app') return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(res.spokenResponse)),
+      );
+    });
     WidgetsBinding.instance
         .addPostFrameCallback((_) => _maybeShowWelcome());
   }
 
   @override
   void dispose() {
+    _assistantSub?.cancel();
     _searchController.dispose();
     super.dispose();
   }
@@ -126,9 +137,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
       _loading = false;
     });
 
-    // Ana ekran widget'ını ve zamanlanmış yerel bildirimleri tazele.
+    // Ana ekran widget'ını, dinamik asistan kısayollarını ve yerel bildirimleri tazele.
     unawaited(WidgetService.updateUpcoming());
     unawaited(NotificationService.syncAllScheduledAlerts());
+    unawaited(VoiceAssistantService.instance.syncNativeShortcutsAndEntities());
   }
 
   List<Subscription> get _filtered {
@@ -213,6 +225,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
     _loadData();
   }
 
+  Future<void> _openVoiceAssistant() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const VoiceAssistantScreen()),
+    );
+    _loadData();
+  }
+
   Future<bool> _confirmDialog(
     String title,
     String content,
@@ -276,6 +295,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
       appBar: AppBar(
         title: const Text('Abonelik Yöneticisi'),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.mic_none_outlined),
+            tooltip: 'Siri & Google Asistan',
+            onPressed: _openVoiceAssistant,
+          ),
           IconButton(
             icon: const Icon(Icons.calendar_month_outlined),
             tooltip: 'Takvim',

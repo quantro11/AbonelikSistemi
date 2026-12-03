@@ -1,7 +1,7 @@
 {
   "name": "Abonelik Yöneticisi — Kişisel Finans",
   "short_name": "Abonelikler",
-  "description": "%100 çevrimdışı, sunucusuz abonelik takibi, zam analizi, 12 aylık ödeme projeksiyonu ve PIN kilidi.",
+  "description": "%100 çevrimdışı, sunucusuz abonelik takibi, Siri & Google Asistan sesli komut desteği, zam analizi, 12 aylık ödeme projeksiyonu ve PIN kilidi.",
   "start_url": "./app.html",
   "scope": "./",
   "display": "standalone",
@@ -20,6 +20,22 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Sesli Asistan",
+      "short_name": "Sesli Komut",
+      "description": "Siri, Google Asistan veya mikrofonla komut çalıştır",
+      "url": "./app.html?assistant=1",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Aylık Toplam Gider",
+      "short_name": "Aylık Gider",
+      "description": "Aylık toplam abonelik giderini sorgula",
+      "url": "./app.html?q=Ayl%C4%B1k%20toplam%20giderim%20ne%20kadar",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
     }
   ]
 }

@@ -13,7 +13,14 @@ class AddSubscriptionScreen extends StatefulWidget {
   /// boşsa yeni abonelik eklenir.
   final Subscription? subscription;
 
-  const AddSubscriptionScreen({super.key, this.subscription});
+  /// Sesli asistandan yeni abonelik formu açıldığında ön-doldurulacak ad.
+  final String? initialName;
+
+  const AddSubscriptionScreen({
+    super.key,
+    this.subscription,
+    this.initialName,
+  });
 
   @override
   State<AddSubscriptionScreen> createState() => _AddSubscriptionScreenState();
@@ -45,6 +52,9 @@ class _AddSubscriptionScreenState extends State<AddSubscriptionScreen> {
   void _prefill() {
     final s = widget.subscription;
     if (s == null) {
+      if (widget.initialName != null && widget.initialName!.trim().isNotEmpty) {
+        _nameController.text = widget.initialName!.trim();
+      }
       _currency = 'TRY';
       _billingCycle = 'monthly';
       _startDate = DateTime.now();

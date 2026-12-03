@@ -9,9 +9,11 @@ import '../models/subscription.dart';
 import '../services/export_service.dart';
 import '../services/notification_service.dart';
 import '../services/pin_lock_service.dart';
+import '../services/voice_assistant_service.dart';
 import '../services/widget_service.dart';
 import '../theme/theme_controller.dart';
 import 'pin_lock_screen.dart';
+import 'voice_assistant_screen.dart';
 
 /// Ayarlar: tema, para birimi, bütçe, bildirimler ve veri yönetimi.
 class SettingsScreen extends StatefulWidget {
@@ -28,6 +30,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   ThemeMode _themeMode = ThemeMode.system;
   double _monthlyBudget = 0;
   bool _pinEnabled = false;
+  bool _assistantEnabled = true;
+  bool _assistantFullAccess = true;
   bool _loading = true;
   bool _exporting = false;
 
@@ -40,6 +44,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
     final pinEnabled = await PinLockService.isEnabled();
+    final assistantEnabled = await VoiceAssistantService.instance.isEnabled();
+    final assistantFullAccess =
+        await VoiceAssistantService.instance.isFullAccessEnabled();
     if (!mounted) return;
     setState(() {
       _currency = prefs.getString('display_currency') ?? 'TRY';
@@ -49,6 +56,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _themeMode = ThemeController.instance.value;
       _monthlyBudget = prefs.getDouble('monthly_budget') ?? 0;
       _pinEnabled = pinEnabled;
+      _assistantEnabled = assistantEnabled;
+      _assistantFullAccess = assistantFullAccess;
       _loading = false;
     });
   }
@@ -387,6 +396,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           '• Zam analizi ve 12 aylık ödeme projeksiyonu\n'
           '• Aylık bütçe uyarısı ve ilerleme çubuğu\n'
           '• Yenileme takvimi ve Android ana ekran widget\'ı\n'
+          '• Siri (App Intents) ve Google Asistan (App Actions) tam yetkili sesli komutlar\n'
           '• JSON v2 yedekleme, CSV ve takvim (.ics) aktarımı',
         ),
       ],
@@ -472,6 +482,39 @@ class _SettingsScreenState extends State<SettingsScreen> {
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [
+                Text(
+                  'Sesli Asistanlar (Siri & Google Asistan)',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Tam yetkiyle sesli silme, ekleme, güncelleme ve sorgulama.',
+                  style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
+                ),
+                const SizedBox(height: 8),
+                Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.mic_outlined),
+                    title: const Text('Siri & Google Asistan Merkezi'),
+                    subtitle: Text(
+                      !_assistantEnabled
+                          ? 'Devre dışı'
+                          : _assistantFullAccess
+                              ? 'Etkin • Tam Yetki Açık (tüm eylemler serbest)'
+                              : 'Etkin • Salt Okuma Modu',
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () async {
+                      await Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const VoiceAssistantScreen(),
+                        ),
+                      );
+                      await _load();
+                    },
+                  ),
+                ),
+                const SizedBox(height: 28),
                 Text(
                   'Görünüm',
                   style: Theme.of(context).textTheme.titleMedium,

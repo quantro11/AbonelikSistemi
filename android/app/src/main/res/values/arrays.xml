@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Google Assistant OPEN_APP_FEATURE eşanlamlı envanteri (TR + EN) -->
+    <string-array name="feature_voice_assistant_synonyms">
+        <item>sesli asistan</item>
+        <item>sesli komut</item>
+        <item>asistan</item>
+        <item>komut</item>
+        <item>voice assistant</item>
+        <item>voice command</item>
+    </string-array>
+
+    <string-array name="feature_monthly_summary_synonyms">
+        <item>aylık gider</item>
+        <item>aylık toplam</item>
+        <item>toplam harcama</item>
+        <item>özet</item>
+        <item>monthly summary</item>
+        <item>monthly spend</item>
+    </string-array>
+
+    <string-array name="feature_upcoming_synonyms">
+        <item>yaklaşan ödemeler</item>
+        <item>yaklaşan yenilemeler</item>
+        <item>bu haftaki ödemeler</item>
+        <item>upcoming renewals</item>
+        <item>upcoming payments</item>
+    </string-array>
+
+    <string-array name="feature_add_subscription_synonyms">
+        <item>abonelik ekle</item>
+        <item>yeni abonelik</item>
+        <item>add subscription</item>
+        <item>new subscription</item>
+    </string-array>
+
+    <!-- Google Assistant Custom Intent sorgu şablonları -->
+    <string-array name="queries_delete_subscription">
+        <item>(?&lt;subscription_name&gt;.+) aboneliğini sil</item>
+        <item>(?&lt;subscription_name&gt;.+) sil</item>
+        <item>(?&lt;subscription_name&gt;.+) kaldır</item>
+        <item>delete (?&lt;subscription_name&gt;.+) subscription</item>
+        <item>remove (?&lt;subscription_name&gt;.+)</item>
+    </string-array>
+
+    <string-array name="queries_cancel_subscription">
+        <item>(?&lt;subscription_name&gt;.+) aboneliğini iptal et</item>
+        <item>(?&lt;subscription_name&gt;.+) iptal et</item>
+        <item>(?&lt;subscription_name&gt;.+) durdur</item>
+        <item>cancel (?&lt;subscription_name&gt;.+) subscription</item>
+    </string-array>
+
+    <string-array name="queries_execute_command">
+        <item>(?&lt;voice_command&gt;.+)</item>
+    </string-array>
+</resources>

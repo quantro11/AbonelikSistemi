@@ -257,6 +257,7 @@
         <span>Abonelik Yöneticisi</span>
       </a>
       <div class="top-actions">
+        <button class="icon-btn" id="btn-open-assistant" title="Siri, Google Asistan ve Sesli Komut">🎙️ Asistan</button>
         <a class="icon-btn" id="top-apk-link" href="https://github.com/quantro11/AbonelikSistemi/releases/latest" target="_blank" rel="noopener">APK</a>
         <button class="btn-primary" id="btn-open-add">+ Abonelik Ekle</button>
       </div>
@@ -356,6 +357,38 @@
   <!-- DETAIL MODAL -->
   <div class="modal-backdrop" id="modal-detail">
     <div class="modal" id="modal-detail-body"></div>
+  </div>
+
+  <!-- VOICE ASSISTANT MODAL -->
+  <div class="modal-backdrop" id="modal-assistant">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>🎙️ Siri &amp; Google Asistan Komut Merkezi</h3>
+        <button class="icon-btn" id="close-modal-assistant">✕</button>
+      </div>
+      <p style="font-size:0.84rem;color:var(--muted);margin-bottom:12px;">
+        Tam yetkili sesli komut motoru: silme, ekleme, iptal, fiyat güncelleme, ödeme kaydı, bütçe/kur ayarı ve analiz işlemlerini sesle veya Siri / Google Asistan kısayoluyla yürütün.
+      </p>
+      <form id="form-assistant" style="display:flex;gap:8px;margin-bottom:10px;">
+        <input id="assistant-input" placeholder="Örn: YouTube aboneliğini sil" style="flex:1;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:10px 12px;outline:none;" />
+        <button type="button" class="icon-btn" id="btn-assistant-mic" title="Mikrofonla Dinle">🎤 Dinle</button>
+        <button type="submit" class="btn-primary">Çalıştır</button>
+      </form>
+      <div id="assistant-reply" class="card hidden" style="margin-bottom:12px;background:var(--surface-2);"></div>
+      <div style="font-size:0.78rem;color:var(--muted);margin-bottom:6px;font-weight:600;">Hızlı Komutlar</div>
+      <div class="chip-strip" id="assistant-quick-chips">
+        <button type="button" class="chip" data-acmd="YouTube aboneliğini sil">🗑 YouTube aboneliğini sil</button>
+        <button type="button" class="chip" data-acmd="Aylık 169 TL Exxen aboneliği ekle">➕ 169 TL Exxen ekle</button>
+        <button type="button" class="chip" data-acmd="Netflix aboneliğini iptal et">⏸ Netflix iptal et</button>
+        <button type="button" class="chip" data-acmd="Aylık toplam giderim ne kadar">💰 Aylık toplam gider</button>
+        <button type="button" class="chip" data-acmd="Yaklaşan ödemeler neler">📅 Yaklaşan ödemeler</button>
+        <button type="button" class="chip" data-acmd="YouTube ödemesini kaydet">✅ YouTube ödemesi kaydet</button>
+      </div>
+      <div style="font-size:0.8rem;color:var(--muted);margin-top:8px;line-height:1.5;">
+        <strong>Siri / Google Asistan Kısayol Bağlantısı:</strong><br/>
+        Android &amp; iOS uygulamada yerel <code>AppIntents</code> / <code>App Actions</code> doğrudan çalışır; Web/PWA için Kestirmeler veya Rutinler içine <code>?q=YouTube+aboneliğini+sil</code> parametresi ekleyebilirsiniz.
+      </div>
+    </div>
   </div>
 
   <!-- PIN OVERLAY -->
@@ -1521,9 +1554,230 @@
     document.getElementById('cancel-modal-sub').addEventListener('click', closeSubModal);
     document.getElementById('pin-cancel-btn').addEventListener('click', closePin);
 
+    // ---------- VOICE ASSISTANT (SIRI / GOOGLE ASSISTANT / WEB SPEECH) ----------
+    const foldTr = (str) => String(str || '')
+      .replace(/İ/g, 'i').replace(/I/g, 'ı').toLowerCase()
+      .replace(/ı/g, 'i').replace(/ş/g, 's').replace(/ğ/g, 'g')
+      .replace(/ü/g, 'u').replace(/ö/g, 'o').replace(/ç/g, 'c')
+      .replace(/\s+/g, ' ').trim();
+
+    const ALIAS_MAP = {
+      'youtube premium': ['youtube', 'youtube premium', 'yt', 'yutup'],
+      'netflix': ['netflix', 'netfliks'],
+      'spotify': ['spotify', 'spotifay'],
+      'disney+': ['disney+', 'disney plus', 'disney'],
+      'icloud+': ['icloud+', 'icloud', 'icloud plus'],
+      'chatgpt plus': ['chatgpt plus', 'chatgpt', 'chat gpt'],
+      'claude pro': ['claude pro', 'claude'],
+      'xbox game pass': ['xbox game pass', 'game pass', 'xbox'],
+      'playstation plus': ['playstation plus', 'ps plus', 'playstation'],
+      'amazon prime': ['amazon prime', 'prime', 'amazon'],
+    };
+
+    function findBestSubWeb(rawTarget) {
+      if (!rawTarget) return null;
+      const clean = foldTr(rawTarget).replace(/['’](y?[iuae]|n?[iu]|dan|den|tan|ten)$/, '');
+      if (!clean) return null;
+      const aliases = new Set([clean]);
+      Object.entries(ALIAS_MAP).forEach(([canon, list]) => {
+        if (list.some((x) => foldTr(x) === clean)) {
+          aliases.add(foldTr(canon));
+          list.forEach((x) => aliases.add(foldTr(x)));
+        }
+      });
+      return state.subscriptions.find((s) => {
+        const sn = foldTr(s.name);
+        return sn === clean || aliases.has(sn) || sn.startsWith(clean + ' ') || (clean.length >= 3 && sn.includes(clean));
+      }) || null;
+    }
+
+    function speakTrWeb(text) {
+      if (!('speechSynthesis' in window) || !text) return;
+      try {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = 'tr-TR';
+        window.speechSynthesis.speak(u);
+      } catch (_) {}
+    }
+
+    function runAssistantWebCommand(rawText, speakOut = true) {
+      let s = String(rawText || '').trim();
+      if (!s) return null;
+      let clean = s
+        .replace(/^\s*(hey\s+siri|siri|hey\s+google|ok\s+google|google\s+asistan)[,\s]*/i, '')
+        .replace(/abonelik\s+y[oö]ne?ticisi(?:'?[nd]e[n]?|nde|de|den|ile|\s+i[çc]inde)?/gi, ' ')
+        .replace(/\s+/g, ' ').trim();
+      const ascii = foldTr(clean);
+      const disp = state.settings.displayCurrency || 'TRY';
+      const sym = SYMBOLS[disp] || '';
+
+      const cleanTarget = (txt, extraWords) => {
+        let r = txt.toLowerCase();
+        extraWords.forEach((re) => { r = r.replace(re, ' '); });
+        r = r.replace(/\b(aboneliğini|aboneligini|aboneliğimi|aboneliği|abonelik|üyeliğini|üyelik|subscription)\b/gi, ' ');
+        r = r.replace(/['’]\w+$/g, '').replace(/\s+/g, ' ').trim();
+        return r;
+      };
+
+      let reply = '';
+      if (/\b(iptal\s+et|durdur|dondur|cancel)\b/.test(ascii) && !/\biptalini\s+geri\s+al\b/.test(ascii)) {
+        const target = cleanTarget(clean, [/\biptal\s+et\b/gi, /\bdurdur\b/gi, /\bdondur\b/gi, /\bcancel\b/gi]);
+        const sub = findBestSubWeb(target);
+        if (!sub) reply = `"${target || '?'}" adında bir abonelik bulunamadı.`;
+        else { sub.status = 'cancelled'; saveState(); renderAll(); reply = `${sub.name} aboneliği iptal edildi.`; }
+      } else if (/\b(aktif\s+et|iptalini\s+geri\s+al|yeniden\s+baslat|reactivate)\b/.test(ascii)) {
+        const target = cleanTarget(clean, [/\baktif\s+et\b/gi, /\biptalini\s+geri\s+al\b/gi, /\byeniden\s+başlat\b/gi, /\breactivate\b/gi]);
+        const sub = findBestSubWeb(target);
+        if (!sub) reply = `"${target || '?'}" adında bir abonelik bulunamadı.`;
+        else { sub.status = 'active'; saveState(); renderAll(); reply = `${sub.name} aboneliği yeniden aktifleştirildi.`; }
+      } else if (/\b(sil|kaldir|delete|remove)\b/.test(ascii)) {
+        if (/\b(tum|butun)\s+(abonelikleri|verileri)\b/.test(ascii)) {
+          const cnt = state.subscriptions.length;
+          state.subscriptions = []; state.payments = []; state.priceHistory = [];
+          saveState(); renderAll();
+          reply = `${cnt} abonelik ve tüm geçmiş kayıtları silindi.`;
+        } else {
+          const target = cleanTarget(clean, [/\bsil\b/gi, /\bkaldır\b/gi, /\bkaldir\b/gi, /\bdelete\b/gi, /\bremove\b/gi]);
+          const sub = findBestSubWeb(target);
+          if (!sub) reply = `"${target || '?'}" adında bir abonelik bulunamadı.`;
+          else {
+            state.subscriptions = state.subscriptions.filter((x) => x.id !== sub.id);
+            state.payments = state.payments.filter((x) => x.subscription_id !== sub.id);
+            state.priceHistory = state.priceHistory.filter((x) => x.subscription_id !== sub.id);
+            saveState(); renderAll();
+            reply = `${sub.name} aboneliği silindi.`;
+          }
+        }
+      } else if (/\b(odeme\w*\s+(kaydet|ekle)|record\s+payment)\b/.test(ascii)) {
+        const target = cleanTarget(clean, [/\b[oö]deme\w*/gi, /\bkaydet\b/gi, /\bekle\b/gi, /\biçin\b/gi]).replace(/\d+([.,]\d+)?\s*(tl|try|dolar|usd|euro|eur)?/gi, '').trim();
+        const sub = findBestSubWeb(target);
+        if (!sub) reply = 'Ödemesi kaydedilecek abonelik bulunamadı.';
+        else {
+          const numM = clean.match(/(\d+(?:[.,]\d+)?)/);
+          const amt = numM ? Number(numM[1].replace(',', '.')) : sub.price;
+          state.payments.push({ id: state.nextId++, subscription_id: sub.id, amount: amt, currency: sub.currency, paid_at: new Date().toISOString(), note: 'Sesli asistan' });
+          saveState(); renderAll();
+          reply = `${sub.name} için ${SYMBOLS[sub.currency] || ''}${fmtNum(amt)} ${sub.currency} ödeme kaydedildi.`;
+        }
+      } else if (/\b(ekle|olustur|add)\b/.test(ascii)) {
+        const numM = clean.match(/(\d+(?:[.,]\d+)?)/);
+        const spokenPrice = numM ? Number(numM[1].replace(',', '.')) : null;
+        const currency = /\b(dolar|usd|\$)\b/i.test(clean) ? 'USD' : /\b(euro|avro|eur|€)\b/i.test(clean) ? 'EUR' : disp;
+        const cycle = /\b(yillik|senelik|yearly)\b/.test(ascii) ? 'yearly' : 'monthly';
+        const target = cleanTarget(clean, [/\bekle\b/gi, /\boluştur\b/gi, /\badd\b/gi, /\baylık\b/gi, /\byıllık\b/gi])
+          .replace(/\d+(?:[.,]\d+)?\s*(tl|try|lira|dolar|usd|euro|avro|eur|₺|\$|€)?/gi, '').replace(/\s+/g, ' ').trim();
+        const tpl = TEMPLATES.find((t) => foldTr(t.name) === foldTr(target) || (ALIAS_MAP[foldTr(t.name)] || []).includes(foldTr(target)));
+        const finalName = tpl ? tpl.name : (target ? target.replace(/\b\w/g, (c) => c.toUpperCase()) : '');
+        const finalPrice = spokenPrice || (tpl ? tpl.price : null);
+        if (!finalName || !finalPrice) {
+          reply = 'Ekleme için ad ve tutar belirtin (örn: Aylık 169 TL Exxen ekle).';
+        } else {
+          const id = state.nextId++;
+          const finalCurr = numM ? currency : (tpl ? tpl.currency : currency);
+          const finalCat = tpl ? tpl.category : 'other';
+          state.subscriptions.push({ id, name: finalName, price: finalPrice, currency: finalCurr, billing_cycle: cycle, start_date: dateIso(new Date()), status: 'active', category: finalCat, trial_end_date: null, reminder_days: 3 });
+          state.priceHistory.push({ id: state.nextId++, subscription_id: id, price: finalPrice, currency: finalCurr, changed_at: new Date().toISOString() });
+          saveState(); renderAll();
+          reply = `${finalName} aboneliği (${SYMBOLS[finalCurr] || ''}${fmtNum(finalPrice)} ${finalCurr}) eklendi.`;
+        }
+      } else if (/\b(fiyat\w*|ucret\w*)\b/.test(ascii) && /\d/.test(ascii)) {
+        const numM = clean.match(/(\d+(?:[.,]\d+)?)/);
+        const newPrice = numM ? Number(numM[1].replace(',', '.')) : 0;
+        const target = cleanTarget(clean, [/\bfiyat\w*/gi, /\bücret\w*/gi, /\byap\b/gi, /\bgüncelle\b/gi])
+          .replace(/\d+(?:[.,]\d+)?\s*(tl|try|lira|dolar|usd|euro|eur)?/gi, '').trim();
+        const sub = findBestSubWeb(target);
+        if (!sub || !(newPrice > 0)) reply = 'Fiyat güncellemesi için abonelik adı ve geçerli tutar söyleyin.';
+        else {
+          sub.price = newPrice;
+          state.priceHistory.push({ id: state.nextId++, subscription_id: sub.id, price: newPrice, currency: sub.currency, changed_at: new Date().toISOString() });
+          saveState(); renderAll();
+          reply = `${sub.name} fiyatı ${SYMBOLS[sub.currency] || ''}${fmtNum(newPrice)} ${sub.currency} olarak güncellendi.`;
+        }
+      } else if (/\bbutce\b/.test(ascii) && /\d/.test(ascii)) {
+        const numM = clean.match(/(\d+(?:[.,]\d+)?)/);
+        const b = numM ? Number(numM[1].replace(',', '.')) : 0;
+        state.settings.monthlyBudget = b;
+        saveState(); renderAll();
+        reply = `Aylık bütçe ${sym}${fmtNum(b)} ${disp} olarak ayarlandı.`;
+      } else if (/\b(yaklasan|bu\s+hafta|siradaki)\b/.test(ascii)) {
+        const active = state.subscriptions.filter((x) => x.status !== 'cancelled' && daysUntilRenewal(x) <= 7);
+        reply = active.length === 0
+          ? 'Önümüzdeki 7 gün içinde yenilenecek aboneliğiniz yok.'
+          : 'Yaklaşan yenilemeler: ' + active.map((x) => `${x.name} (${daysUntilRenewal(x)} gün)`).join(', ') + '.';
+      } else if (/\b(aylik|toplam|gider\w*|ne\s+kadar|ozet)\b/.test(ascii)) {
+        const active = state.subscriptions.filter((x) => x.status !== 'cancelled');
+        const total = active.reduce((sum, x) => sum + convertCurrency(monthlyEq(x), x.currency, disp), 0);
+        reply = active.length === 0
+          ? 'Aktif aboneliğiniz bulunmuyor.'
+          : `${active.length} aktif aboneliğiniz var. Aylık toplam gideriniz ${sym}${fmtNum(total)} ${disp}.`;
+      } else {
+        reply = 'Komut anlaşılamadı. Örnek: "YouTube aboneliğini sil", "Aylık 169 TL Exxen ekle" veya "Aylık toplam giderim ne kadar".';
+      }
+
+      const box = document.getElementById('assistant-reply');
+      if (box) {
+        box.classList.remove('hidden');
+        box.textContent = reply;
+      }
+      showToast(reply);
+      if (speakOut) speakTrWeb(reply);
+      return reply;
+    }
+
+    document.getElementById('btn-open-assistant').addEventListener('click', () => {
+      document.getElementById('modal-assistant').classList.add('open');
+      document.getElementById('assistant-input').focus();
+    });
+    document.getElementById('close-modal-assistant').addEventListener('click', () => {
+      document.getElementById('modal-assistant').classList.remove('open');
+    });
+    document.getElementById('form-assistant').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const val = document.getElementById('assistant-input').value.trim();
+      if (val) runAssistantWebCommand(val, true);
+    });
+    document.querySelectorAll('[data-acmd]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const cmd = btn.dataset.acmd;
+        document.getElementById('assistant-input').value = cmd;
+        runAssistantWebCommand(cmd, true);
+      });
+    });
+    document.getElementById('btn-assistant-mic').addEventListener('click', () => {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) {
+        showToast('Bu tarayıcı Web Speech API desteklemiyor; komutu yazarak çalıştırabilirsiniz.');
+        return;
+      }
+      const rec = new SR();
+      rec.lang = 'tr-TR';
+      rec.interimResults = false;
+      showToast('Dinleniyor... Komutunuzu söyleyin.');
+      rec.onresult = (ev) => {
+        const text = ev.results[0][0].transcript;
+        document.getElementById('assistant-input').value = text;
+        runAssistantWebCommand(text, true);
+      };
+      rec.onerror = () => showToast('Ses tanınamadı, tekrar deneyin.');
+      rec.start();
+    });
+
     initFormOptions();
     buildKeypad();
     renderAll();
+
+    // URL üzerinden Siri Kestirmeleri / Google Asistan Rutini komutu (?q=... veya ?assistant=1)
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('assistant') === '1') {
+      document.getElementById('modal-assistant').classList.add('open');
+    }
+    const urlCmd = urlParams.get('q') || urlParams.get('query') || urlParams.get('cmd');
+    if (urlCmd) {
+      document.getElementById('modal-assistant').classList.add('open');
+      document.getElementById('assistant-input').value = urlCmd;
+      runAssistantWebCommand(urlCmd, false);
+    }
 
     if (state.settings.pinHash && state.settings.pinSalt) {
       openPin('unlock');

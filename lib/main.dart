@@ -6,6 +6,7 @@ import 'screens/dashboard_screen.dart';
 import 'screens/pin_lock_screen.dart';
 import 'services/notification_service.dart';
 import 'services/pin_lock_service.dart';
+import 'services/voice_assistant_service.dart';
 import 'theme/theme_controller.dart';
 
 Future<void> main() async {
@@ -19,6 +20,9 @@ Future<void> main() async {
   await ThemeController.instance.load();
   await CurrencyConverter.load();
   final pinEnabled = await PinLockService.isEnabled();
+
+  VoiceAssistantService.instance.onNavigationRequested =
+      handleAssistantNavigation;
 
   runApp(SubscriptionManagerApp(initialLocked: pinEnabled));
 }
@@ -46,10 +50,20 @@ class _SubscriptionManagerAppState extends State<SubscriptionManagerApp>
     super.initState();
     _locked = widget.initialLocked;
     WidgetsBinding.instance.addObserver(this);
+
+    VoiceAssistantService.instance.onPinBypassRequested = () {
+      if (mounted && _locked) {
+        setState(() => _locked = false);
+      }
+    };
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      VoiceAssistantService.instance.init();
+    });
   }
 
   @override
   void dispose() {
+    VoiceAssistantService.instance.onPinBypassRequested = null;
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
