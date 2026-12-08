@@ -1,10 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:subscription_manager/services/biometric_auth_service.dart';
 import 'package:subscription_manager/services/pin_lock_service.dart';
 
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
+    BiometricAuthService.overrideIsSupported = null;
+    BiometricAuthService.overrideAuthenticate = null;
   });
 
   test('isValidPin yalnızca 4 rakamı kabul eder', () {
@@ -75,5 +78,17 @@ void main() {
     );
     expect(afterLockout.success, isTrue);
     expect(afterLockout.lockedOut, isFalse);
+  });
+
+  test('PIN kapatıldığında biyometrik kilit tercihi de temizlenir', () async {
+    BiometricAuthService.overrideIsSupported = () async => true;
+    BiometricAuthService.overrideAuthenticate = (_) async => true;
+    await PinLockService.setPin('1357');
+    await BiometricAuthService.setEnabled(true);
+    expect(await BiometricAuthService.isEnabledAndAvailable(), isTrue);
+    expect(await BiometricAuthService.authenticate(), isTrue);
+
+    await PinLockService.disable();
+    expect(await BiometricAuthService.isEnabled(), isFalse);
   });
 }

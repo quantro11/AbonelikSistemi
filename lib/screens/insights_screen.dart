@@ -10,6 +10,8 @@ import '../models/payment.dart';
 import '../models/price_history.dart';
 import '../models/subscription.dart';
 import '../services/analytics_service.dart';
+import '../services/category_budget_service.dart';
+import '../widgets/category_budget_dialog.dart';
 
 /// İstatistik ekranı: yıllık/aylık toplam, yaklaşan ödemeler ve
 /// kategori bazında harcama dökümü (donut grafik).
@@ -28,6 +30,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
   double _monthlyTotal = 0;
   double _yearlyTotal = 0;
   double _monthlyBudget = 0;
+  Map<String, double> _categoryBudgets = const {};
   List<Subscription> _active = const [];
   List<Payment> _payments = const [];
   List<PriceHistory> _priceHistory = const [];
@@ -47,6 +50,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
         await AppDatabase.instance.getMonthlyTotal(displayCurrency: currency);
     final payments = await AppDatabase.instance.getAllPayments();
     final priceHistory = await AppDatabase.instance.getAllPriceHistory();
+    final categoryBudgets = await CategoryBudgetService.loadAll();
 
     if (!mounted) return;
     setState(() {
@@ -55,6 +59,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
       _monthlyTotal = monthly;
       _yearlyTotal = monthly * 12;
       _monthlyBudget = prefs.getDouble('monthly_budget') ?? 0;
+      _categoryBudgets = categoryBudgets;
       _payments = payments;
       _priceHistory = priceHistory;
       _loading = false;
@@ -130,6 +135,8 @@ class _InsightsScreenState extends State<InsightsScreen> {
                 padding: const EdgeInsets.all(16),
                 children: [
                   _buildTopCard(),
+                  const SizedBox(height: 24),
+                  _buildCategoryBudgetsCard(),
                   const SizedBox(height: 24),
                   _buildUpcomingCard(),
                   const SizedBox(height: 24),
@@ -257,13 +264,125 @@ class _InsightsScreenState extends State<InsightsScreen> {
     );
   }
 
+  Future<void> _editCategoryBudgets() async {
+    final changed = await showCategoryBudgetDialog(
+      context,
+      displayCurrency: _displayCurrency,
+    );
+    if (changed) await _load();
+  }
+
+  Widget _buildCategoryBudgetsCard() {
+    final statuses = AnalyticsService.computeCategoryBudgets(
+      activeSubscriptions: _active,
+      budgetsByCategory: _categoryBudgets,
+      displayCurrency: _displayCurrency,
+    );
+    final symbol = CurrencyConverter.symbols[_displayCurrency] ?? '';
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Kategori Bazlı Bütçeler',
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: _editCategoryBudgets,
+                  icon: const Icon(Icons.tune, size: 18),
+                  label: const Text('Düzenle'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            if (statuses.isEmpty)
+              Text(
+                'Henüz kategori limiti yok. "Düzenle" ile örneğin Video veya '
+                'SaaS için ayrı aylık tavan belirleyebilirsiniz.',
+                style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
+              )
+            else
+              for (final st in statuses) ...[
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            CategoryCatalog.byKey(st.categoryKey).icon,
+                            size: 18,
+                            color: CategoryCatalog.byKey(st.categoryKey).color,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              CategoryCatalog.byKey(st.categoryKey).label,
+                              style: const TextStyle(fontWeight: FontWeight.w500),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              '$symbol${_amountFormat.format(st.spentDisplay)} / '
+                              '$symbol${_amountFormat.format(st.limitDisplay)} $_displayCurrency',
+                              textAlign: TextAlign.end,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: st.isExceeded
+                                    ? colorScheme.error
+                                    : colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(5),
+                        child: LinearProgressIndicator(
+                          value: st.ratio.clamp(0.0, 1.0),
+                          minHeight: 7,
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            st.isExceeded
+                                ? colorScheme.error
+                                : (st.ratio > 0.8
+                                    ? Colors.orange
+                                    : CategoryCatalog.byKey(st.categoryKey).color),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildUpcomingCard() {
     final next7 = _upcomingInDays(7);
     final displaySymbol = CurrencyConverter.symbols[_displayCurrency] ?? '';
     var total7 = 0.0;
     for (final s in next7) {
       total7 += CurrencyConverter.convert(
-        s.price,
+        s.effectivePrice,
         s.currency,
         _displayCurrency,
       );
@@ -293,7 +412,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
                     ),
                     trailing: Text(
                       '${CurrencyConverter.symbols[s.currency] ?? ''}'
-                      '${s.price.toStringAsFixed(2)} ${s.currency}',
+                      '${s.effectivePrice.toStringAsFixed(2)} ${s.currency}',
                       style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
                   ),
@@ -301,9 +420,11 @@ class _InsightsScreenState extends State<InsightsScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      '7 günlük toplam',
-                      style: TextStyle(color: Colors.grey.shade700),
+                    Expanded(
+                      child: Text(
+                        '7 günlük toplam',
+                        style: TextStyle(color: Colors.grey.shade700),
+                      ),
                     ),
                     Text(
                       '$displaySymbol${_amountFormat.format(total7)} $_displayCurrency',
@@ -463,9 +584,11 @@ class _InsightsScreenState extends State<InsightsScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      '12 aylık nakit çıkışı',
-                      style: TextStyle(color: Colors.grey.shade700),
+                    Expanded(
+                      child: Text(
+                        '12 aylık nakit çıkışı',
+                        style: TextStyle(color: Colors.grey.shade700),
+                      ),
                     ),
                     Text(
                       '$displaySymbol${_amountFormat.format(total12)} $_displayCurrency',
@@ -653,9 +776,11 @@ class _InsightsScreenState extends State<InsightsScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      'Son 6 aylık toplam',
-                      style: TextStyle(color: Colors.grey.shade700),
+                    Expanded(
+                      child: Text(
+                        'Son 6 aylık toplam',
+                        style: TextStyle(color: Colors.grey.shade700),
+                      ),
                     ),
                     Text(
                       '$symbol${_amountFormat.format(total)} $_displayCurrency',
@@ -714,7 +839,9 @@ class _InsightsScreenState extends State<InsightsScreen> {
                     ),
                     title: Text(top[i].name),
                     subtitle: Text(
-                      top[i].billingCycle == 'yearly' ? 'Yıllık' : 'Aylık',
+                      top[i].isShared
+                          ? '${top[i].cycleLabel} • 1/${top[i].effectiveSplitCount} pay'
+                          : top[i].cycleLabel,
                     ),
                     trailing: Text(
                       '$displaySymbol'

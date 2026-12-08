@@ -6,16 +6,16 @@ Bu belge, **Abonelik Yöneticisi (`com.quantro.subscription_manager`)** uygulama
 
 ## 1. Doğrudan APK Dağıtımı (GitHub Releases — Otomatik)
 
-Depoya yeni bir sürüm etiketi (`v2.0.0` gibi) itildiğinde `.github/workflows/build-apk.yml` otomatik olarak çalışır ve şu 4 dosyayı GitHub Release sayfasına ekler:
+Depoya yeni bir sürüm etiketi (`v2.4.0` gibi) itildiğinde `.github/workflows/build-apk.yml` otomatik olarak çalışır ve şu 4 dosyayı GitHub Release sayfasına ekler:
 
-1. `abonelik-yoneticisi-v2.0.0.apk` — Android cihazlara doğrudan kurulabilir APK.
-2. `abonelik-yoneticisi-v2.0.0.aab` — Google Play Console yüklemesi için App Bundle.
-3. `subscription_manager-v2.0.0.zip` — Kaynak kod + APK arşivi.
+1. `abonelik-yoneticisi-v2.4.0.apk` — Android cihazlara doğrudan kurulabilir APK.
+2. `abonelik-yoneticisi-v2.4.0.aab` — Google Play Console yüklemesi için App Bundle.
+3. `subscription_manager-v2.4.0.zip` — Kaynak kod + APK arşivi.
 4. `SHA256SUMS.txt` — Dosya bütünlük doğrulama özetleri.
 
 ```bash
-git tag v2.0.0
-git push origin v2.0.0
+git tag v2.4.0
+git push origin v2.4.0
 ```
 
 ---
@@ -59,7 +59,7 @@ Bu 4 secret tanımlandığında GitHub Actions bir sonraki build'de **otomatik o
 - **Paket Kimliği:** `com.quantro.subscription_manager`
 - **Gizlilik Politikası URL'si:** `https://quantro11.github.io/AbonelikSistemi/privacy.html` (veya repodaki `PRIVACY_POLICY.md`)
 - **Veri Güvenliği Formu (Data Safety):** *"Hiçbir kullanıcı verisi toplanmaz ve üçüncü taraflarla paylaşılmaz"* (%100 çevrimdışı).
-- **Yüklenecek Dosya:** Release sayfasındaki imzalı `abonelik-yoneticisi-v2.0.0.aab`.
+- **Yüklenecek Dosya:** Release sayfasındaki imzalı `abonelik-yoneticisi-v2.4.0.aab`.
 
 ---
 

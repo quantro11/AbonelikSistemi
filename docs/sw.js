@@ -1,4 +1,4 @@
-const CACHE_NAME = 'abonelik-yoneticisi-v2.0.0';
+const CACHE_NAME = 'abonelik-yoneticisi-v2.4.0';
 const CORE_ASSETS = [
   './',
   './index.html',

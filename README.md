@@ -1,4 +1,4 @@
-# Abonelik Yöneticisi (`AbonelikSistemi` v2.3.0)
+# Abonelik Yöneticisi (`AbonelikSistemi` v2.4.0)
 
 [![Build & Release](https://github.com/quantro11/AbonelikSistemi/actions/workflows/build-apk.yml/badge.svg)](https://github.com/quantro11/AbonelikSistemi/actions/workflows/build-apk.yml)
 [![Latest Release](https://img.shields.io/github/v/release/quantro11/AbonelikSistemi?label=S%C3%BCr%C3%BCm)](https://github.com/quantro11/AbonelikSistemi/releases/latest)
@@ -9,30 +9,25 @@
 Tamamen **çevrimdışı (offline)**, sunucusuz, reklamsız ve gizlilik öncelikli **Kişisel Finans ve Abonelik Yönetimi** uygulaması (Flutter + SQLite • `targetSdk 36` Google Play Store uyumlu).  
 Paket kimliği: `com.quantro.subscription_manager`
 
-> **Android İndir (`v2.3.0`):** [Doğrudan APK & Google Play AAB Release Sayfası](https://github.com/quantro11/AbonelikSistemi/releases/latest)  
+> **Android İndir (`v2.4.0`):** [Doğrudan APK & Google Play AAB Release Sayfası](https://github.com/quantro11/AbonelikSistemi/releases/latest)  
 > **Google Play Mağaza Paketi:** [store/play_store/PLAY_CONSOLE_BASVURU_PAKETI.md](store/play_store/PLAY_CONSOLE_BASVURU_PAKETI.md) (`512×512` ikon, `1024×500` öne çıkan grafik, 6 adet `1080×1920` ekran görüntüsü ve tüm form metinleri)  
-> **Canlı Web Uygulaması (PWA):** `docs/app.html` — Android ile birebir uyumlu JSON v2 yedekleme (Vercel `vercel.json` + GitHub Pages hazır)  
+> **Canlı Web Uygulaması (PWA):** `docs/app.html` (`v2.4.0`) — Android ile birebir JSON v2 & şifreli (`.json.enc`) uyumlu (Vercel `vercel.json` + GitHub Pages hazır)  
 > **Gizlilik Politikası:** [PRIVACY_POLICY.md](PRIVACY_POLICY.md) • **Yayınlama Rehberi:** [docs/RELEASE_GUIDE.md](docs/RELEASE_GUIDE.md) • **Değişiklik Günlüğü:** [CHANGELOG.md](CHANGELOG.md)
 
 ---
 
-## Özellikler (`v2.3.0`)
+## Özellikler (`v2.4.0`)
 
 | Modül | Özellikler |
 | :--- | :--- |
-| **Çevrimdışı Otomasyon & Ekstre Eşleştirici** | **Fatura/SMS metninden hızlı form doldurma** + **Banka Ekstresi CSV Eşleştirici** (tekrarlayan ödemeleri güven puanıyla taslak çıkarır, mükerrer kayıtları önler ve denetim günlüğü tutar). |
-| **Özel Kategoriler & Ek Para Birimleri** | Simge ve renk seçmeli sınırsız özel kategori + `TRY`, `USD`, `EUR`, **`GBP (£)`**, **`CHF`** desteği (özel kur yönetimi ve JSON v2 yedek uyumuyla). |
-| :--- | :--- |
-| **Siri & Google Asistan (Tam Yetki)** | **Apple Siri (`AppIntents` & `AppShortcutsProvider`)** ve **Google Assistant (`App Actions` `shortcuts.xml` + Dinamik Kısayollar)** ile sesle abonelik silme (*"Hey Siri, Abonelik Yöneticisi içinde YouTube aboneliğini sil"*), ekleme, iptal/yeniden aktifleştirme, fiyat/bütçe/kur güncelleme, ödeme kaydetme ve tüm finansal sorgular. |
-| **Ana Ekran (Dashboard)** | Büyük puntolu aylık toplam gider, aylık bütçe ilerleme çubuğu ve aşım uyarısı, arama, kategori filtreleri, **sıralama (Yaklaşan / En Pahalı / A–Z)**, iptal/geri alma ve bildirim izin banner'ı. |
-| **Tek Dokunuşla Şablonlar** | Netflix, Spotify, YouTube Premium, Amazon Prime, Disney+, iCloud+, Google One, ChatGPT Plus, Claude Pro, GitHub Copilot, Xbox Game Pass ve daha fazlası dahil **16 hazır servis şablonu**. |
-| **4 Haneli PIN Kilidi** | Cihaz içi rastgele tuzlu **SHA-256** özetleme, 5 hatalı denemede 30 sn koruma kilidi ve arka planda 30 sn sonra otomatik yeniden kilitleme. |
-| **Zam Analizi & Fiyat Geçmişi** | Her fiyat değişikliği otomatik kaydedilir; detayda çizgi grafik + `(+%X)` değişim etiketleri, istatistiklerde **Zam Alan Abonelikler** ve yıllık ek maliyet özeti. |
-| **12 Aylık Ödeme Projeksiyonu** | Yıllık aboneliklerin yenilendiği yoğun ayları önceden gösteren 12 aylık gerçek nakit çıkışı analizi. |
-| **İstatistikler** | Aylık/yıllık toplam, önümüzdeki 7 gün gerçek fatura tutarı, kategori donut grafiği, son 6 ay gerçek ödeme geçmişi ve kur dönüşümlü en pahalı abonelikler. |
-| **Yenileme Takvimi & Widget** | Ay sonu taşmasız (31 Ocak → 28/29 Şubat) interaktif yenileme takvimi + **Android ana ekran widget'ı** (`SubscriptionWidgetProvider.kt`). |
-| **Akıllı Yerel Bildirimler** | Her aboneliğin kendi **hatırlatma gününe (1/3/7 gün önce)** göre günlük kontrol + ücretsiz deneme bitiş uyarısı + bildirime dokununca derin bağlantı. |
-| **Tam Veri Taşınabilirliği** | **JSON v2 tam yedekleme** (abonelikler + ödemeler + fiyat geçmişi; değiştir/birleştir), **CSV içe/dışa aktarma**, **Takvim (.ics) dışa aktarma** ve çevrimdışı özel döviz kurları (TRY / USD / EUR). |
+| **Çevrimdışı Otomasyon & Ekstre Eşleştirici** | **Fatura/SMS metninden hızlı form doldurma** + **Banka Ekstresi CSV Eşleştirici** (`BankStatementImportService` + `BankImportScreen`; haftalık/aylık/3-6 aylık/yıllık tekrarları güven puanıyla bulur, mükerrer kayıtları önler ve denetim günlüğü tutar). |
+| **Esnek Döngüler, Paylaşım & Kart Filtresi** | Haftalık, aylık, 3 aylık, 6 aylık, yıllık veya **her N günde bir** döngüler; **ortak/aile paylaşımı (`splitCount`)**, kart etiketi (`paymentMethod`), notlar, kopyalanabilir iptal linki ve tek dokunuşla ödeme onayı. |
+| **Özel Kategoriler, 5 Para Birimi & Kategori Bütçeleri** | Simge/renkli sınırsız özel kategori, `TRY`, `USD`, `EUR`, **`GBP (£)`**, **`CHF`** kurları, genel aylık bütçe + **kategori bazlı bütçe tavanları** ve **"Hâlâ kullanıyor musun?"** kullanım kontrolü. |
+| **Siri & Google Asistan (Tam Yetki)** | **Apple Siri (`AppIntents` & `AppShortcutsProvider`)** ve **Google Assistant (`App Actions` `shortcuts.xml` + Dinamik Kısayollar)** ile silme, ekleme, iptal/aktifleştirme, paylaşım/bütçe/kur güncelleme ve finansal sorgular. |
+| **Ana Ekran, Tablet Düzeni & Widget** | Büyük puntolu kişisel gider özeti, bütçe çubukları, kart & kategori filtreleri, **tabletler (`>= 720dp`) için çift panel master-detail görünüm** ve aylık özetli **Android ana ekran widget'ı** (`SubscriptionWidgetProvider.kt`). |
+| **Biyometrik + 4 Haneli PIN Kilidi** | Rastgele tuzlu **SHA-256** 4 haneli PIN kilidi + **parmak izi / yüz tanıma** (`local_auth`), 5 hatalı denemede 30 sn koruma ve 30 sn arka plan sonrası otomatik yeniden kilitleme. |
+| **Zam Analizi, Projeksiyon & Takvim** | İlk kayda göre **Zam Alan Abonelikler**, 12 aylık nakit çıkışı projeksiyonu, kategori donut grafiği ve ay sonu taşmasız yenileme takvimi. |
+| **Şifreli & Taşınabilir Yedekleme** | **PBKDF2-HMAC-SHA256 + AES-256-GCM (`.json.enc`) şifreli tam yedekleme**, **JSON v2** (özel kategoriler + kategori bütçeleri dahil), **CSV** ve **Takvim (.ics)** dışa/içe aktarma. |
 
 > Platformlardan veri alma sınırları ve güvenli içe aktarma planı: [docs/PLATFORM_IMPORT.md](docs/PLATFORM_IMPORT.md). Apple/Google API'leri tüm üçüncü taraf aboneliklerini tek seferde vermez; hesap erişimi yalnızca açık OAuth izniyle yapılmalıdır.
 
@@ -43,39 +38,47 @@ Paket kimliği: `com.quantro.subscription_manager`
 ```text
 AbonelikSistemi/
 ├── lib/
-│   ├── main.dart                         # Uygulama başlangıcı, tema, kur ve PIN kilidi kapısı
-│   ├── app_info.dart                     # Sürüm (2.0.0), paket kimliği ve uygulama meta verisi
+│   ├── main.dart                         # Uygulama başlangıcı, tema, kur, özel kategori ve PIN kilidi kapısı
+│   ├── app_info.dart                     # Sürüm (2.4.0), paket kimliği ve uygulama meta verisi
 │   ├── app_navigation.dart               # Bildirim derin bağlantı yönlendiricisi
-│   ├── database/app_database.dart        # SQLite şeması (v5), CRUD, hatırlatma & fiyat geçmişi sorguları
+│   ├── database/app_database.dart        # SQLite şeması (v6), CRUD, paylaşım/kart/inceleme & fiyat geçmişi sorguları
 │   ├── models/
-│   │   ├── subscription.dart             # Yenileme hesabı (ay sonu güvenli) ve CurrencyConverter
+│   │   ├── subscription.dart             # Esnek döngü hesabı, ortak paylaşım ve CurrencyConverter (TRY/USD/EUR/GBP/CHF)
 │   │   ├── popular_templates.dart        # 16 popüler servis hızlı ekleme şablonu
 │   │   ├── payment.dart                  # Ödeme geçmişi modeli
 │   │   ├── price_history.dart            # Fiyat değişim geçmişi modeli
-│   │   └── categories.dart               # Kategori renk ve ikon kataloğu
+│   │   └── categories.dart               # Yerleşik + kalıcı özel kategori renk ve ikon kataloğu
 │   ├── screens/
-│   │   ├── dashboard_screen.dart         # Ana ekran, bütçe, arama, sıralama ve filtreleme
-│   │   ├── add_subscription_screen.dart  # Ekle/düzenle formu + hızlı şablon çubuğu
-│   │   ├── subscription_detail_screen.dart # Detay, fiyat grafiği (% değişim) ve ödemeler
-│   │   ├── insights_screen.dart          # Zam analizi, 12 aylık projeksiyon, donut ve harcama
-│   │   ├── calendar_screen.dart          # Aylık yenileme takvimi
-│   │   ├── settings_screen.dart          # Tema, kur, PIN kilidi, bütçe, bildirim ve yedekleme
-│   │   ├── pin_lock_screen.dart          # 4 haneli PIN giriş/kurulum/kaldırma ekranı
+│   │   ├── dashboard_screen.dart         # Ana ekran, tablet çift panel, kart/kategori filtresi, bütçe & onay kartları
+│   │   ├── add_subscription_screen.dart  # Ekle/düzenle formu, SMS/fatura hızlı doldurma + hazır şablonlar
+│   │   ├── bank_import_screen.dart       # Banka ekstresi CSV eşleştirici ve denetim günlüğü ekranı
+│   │   ├── subscription_detail_screen.dart # Detay (ve gömülü tablet modu), tek dokunuş ödeme onayı, grafik
+│   │   ├── insights_screen.dart          # Kategori bütçeleri, zam analizi, 12 aylık projeksiyon, donut
+│   │   ├── calendar_screen.dart          # Esnek döngü destekli aylık yenileme takvimi
+│   │   ├── settings_screen.dart          # Biyometrik + PIN kilidi, kur/kategori/bütçe ve şifreli (.json.enc) yedek
+│   │   ├── pin_lock_screen.dart          # 4 haneli PIN + parmak izi / yüz tanıma giriş ekranı
 │   │   └── voice_assistant_screen.dart   # Siri, Google Asistan ve tam yetkili sesli komut merkezi
 │   ├── services/
 │   │   ├── assistant_command_parser.dart # Türkçe/İngilizce doğal dil komut çözümleyici ve bulanık eşleştirici
 │   │   ├── voice_assistant_service.dart  # Tam yetkili komut yürütücü ve yerel MethodChannel köprüsü
-│   │   ├── notification_service.dart     # Yerel bildirimler ve arka plan servisi
+│   │   ├── biometric_auth_service.dart   # Parmak izi / yüz tanıma doğrulama köprüsü (local_auth)
+│   │   ├── category_budget_service.dart  # Kategori bazlı aylık bütçe limitleri servisi
+│   │   ├── receipt_text_parser.dart      # Fatura / banka SMS'i çevrimdışı ayrıştırıcı
+│   │   ├── bank_statement_import_service.dart # Banka ekstresi CSV eşleştirici ve denetim günlüğü servisi
+│   │   ├── notification_service.dart     # Yerel zamanlanmış yenileme, deneme & kullanım kontrol bildirimleri
 │   │   ├── pin_lock_service.dart         # Tuzlu SHA-256 PIN doğrulama ve kilitleme
-│   │   ├── analytics_service.dart        # Zam tespiti ve 12 aylık nakit projeksiyonu
-│   │   ├── export_service.dart           # JSON v2, CSV ve ICS içe/dışa aktarma
-│   │   └── widget_service.dart           # Android App Widget köprüsü
+│   │   ├── analytics_service.dart        # Zam tespiti, kategori bütçeleri ve 12 aylık nakit projeksiyonu
+│   │   ├── export_service.dart           # Şifreli (.json.enc), JSON v2, CSV ve ICS içe/dışa aktarma
+│   │   └── widget_service.dart           # Aylık özetli Android App Widget köprüsü
 │   ├── theme/theme_controller.dart       # Açık/koyu/sistem tema yöneticisi
-│   └── widgets/empty_state.dart          # Ortak boş durum bileşeni
-├── android/                              # Manifest, Google Assistant shortcuts.xml, MainActivity ve App Widget
-├── ios/                                  # Siri AppIntents, AppShortcutsProvider ve Info.plist yapılandırması
-├── test/                                 # Kapsamlı birim testleri (SQLite FFI, Asistan NLU, PIN, Analiz, Export)
-├── docs/                                 # Tanıtım/indirme sitesi (index.html, privacy.html) ve Yayın Rehberi
+│   └── widgets/
+│       ├── category_budget_dialog.dart   # Kategori bazlı bütçe limiti düzenleme penceresi
+│       ├── custom_category_dialog.dart   # Özel kategori oluşturma/düzenleme penceresi
+│       └── empty_state.dart              # Ortak boş durum bileşeni
+├── android/                              # Manifest, Google Assistant shortcuts.xml, MainActivity (Fragment) ve App Widget
+├── ios/                                  # Siri AppIntents, AppShortcutsProvider, Face ID ve Info.plist yapılandırması
+├── test/                                 # Birim, SQLite FFI ve tüm ekranları kapsayan Flutter Widget UI testleri
+├── docs/                                 # Tanıtım sitesi, canlı PWA v2.4.0 (app.html), gizlilik ve yayın rehberi
 ├── .github/workflows/                    # Sıkı CI: analyze + test + Release APK & Play Store AAB
 ├── PRIVACY_POLICY.md                     # Türkçe + İngilizce Gizlilik Politikası
 └── CHANGELOG.md                          # Sürüm geçmişi

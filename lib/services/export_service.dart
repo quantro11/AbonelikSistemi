@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
+import 'package:cryptography/cryptography.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -10,6 +12,7 @@ import '../models/categories.dart';
 import '../models/payment.dart';
 import '../models/price_history.dart';
 import '../models/subscription.dart';
+import 'category_budget_service.dart';
 
 /// CSV / JSON yedek ve ICS takvim dışa aktarma + geri yükleme.
 ///
@@ -55,7 +58,8 @@ class ExportService {
     buffer.writeln(
       'id,name,price,currency,billing_cycle,start_date,status,category,'
       'trial_end_date,reminder_days,next_renewal_date,days_until_renewal,'
-      'monthly_equivalent',
+      'monthly_equivalent,custom_cycle_days,split_count,payment_method,'
+      'notes,cancel_url,review_interval_days,last_reviewed_at',
     );
     for (final s in subscriptions) {
       buffer.writeln([
@@ -72,6 +76,13 @@ class ExportService {
         _dateOnly(s.nextRenewalDate),
         s.daysUntilRenewal,
         s.monthlyEquivalent,
+        s.customCycleDays ?? '',
+        s.effectiveSplitCount,
+        s.paymentMethod ?? '',
+        s.notes ?? '',
+        s.cancelUrl ?? '',
+        s.reviewIntervalDays ?? '',
+        s.lastReviewedAt == null ? '' : s.lastReviewedAt!.toIso8601String(),
       ].map((e) => _escapeCsv(e.toString())).join(','));
     }
     return buffer.toString();
@@ -184,13 +195,15 @@ class ExportService {
       if (startDate == null) continue;
 
       final trialDate = DateTime.tryParse(cell('trial_end_date'));
+      final customCycleDays = int.tryParse(cell('custom_cycle_days'));
+      final splitCount = int.tryParse(cell('split_count', '1')) ?? 1;
+      final reviewInterval = int.tryParse(cell('review_interval_days'));
+      final lastReviewed = DateTime.tryParse(cell('last_reviewed_at'));
       result.add(Subscription(
         name: name,
         price: price,
         currency: currency.isEmpty ? 'TRY' : currency,
-        billingCycle: cell('billing_cycle', 'monthly') == 'yearly'
-            ? 'yearly'
-            : 'monthly',
+        billingCycle: Subscription.normalizeCycle(cell('billing_cycle', 'monthly')),
         startDate: startDate,
         status: cell('status', Subscription.active) == Subscription.cancelled
             ? Subscription.cancelled
@@ -199,6 +212,18 @@ class ExportService {
         trialEndDate: trialDate,
         reminderDays:
             int.tryParse(cell('reminder_days', '3')) ?? Subscription.defaultReminderDays,
+        customCycleDays: (customCycleDays != null && customCycleDays > 0)
+            ? customCycleDays
+            : null,
+        splitCount: splitCount < 1 ? 1 : splitCount,
+        paymentMethod:
+            cell('payment_method').isEmpty ? null : cell('payment_method'),
+        notes: cell('notes').isEmpty ? null : cell('notes'),
+        cancelUrl: cell('cancel_url').isEmpty ? null : cell('cancel_url'),
+        reviewIntervalDays: (reviewInterval != null && reviewInterval > 0)
+            ? reviewInterval
+            : null,
+        lastReviewedAt: lastReviewed,
       ));
     }
     return result;
@@ -333,12 +358,13 @@ class ExportService {
 
   // ---------- JSON yedekleme ----------
 
-  /// Tüm veriyi (abonelikler + ödemeler + fiyat geçmişi + özel kategoriler) JSON olarak oluşturur.
+  /// Tüm veriyi (abonelikler + ödemeler + fiyat geçmişi + özel kategoriler + kategori bütçeleri) JSON olarak oluşturur.
   static Future<String> buildBackupJson() async {
     final subscriptions = await AppDatabase.instance.getSubscriptions();
     final payments = await AppDatabase.instance.getAllPayments();
     final priceHistory = await AppDatabase.instance.getAllPriceHistory();
     final customCategories = CategoryCatalog.custom;
+    final categoryBudgets = await CategoryBudgetService.loadAll();
     return jsonEncode({
       'app': 'subscription_manager',
       'version': 2,
@@ -348,6 +374,7 @@ class ExportService {
       'price_history': priceHistory.map((h) => h.toMap()).toList(),
       if (customCategories.isNotEmpty)
         'custom_categories': customCategories.map((c) => c.toMap()).toList(),
+      if (categoryBudgets.isNotEmpty) 'category_budgets': categoryBudgets,
     });
   }
 
@@ -383,12 +410,145 @@ class ExportService {
         customCategories.add(cat);
       }
     }
+    final categoryBudgets = <String, double>{};
+    final rawBudgets = decoded['category_budgets'];
+    if (rawBudgets is Map) {
+      rawBudgets.forEach((k, v) {
+        final key = k.toString().trim();
+        final limit = v is num ? v.toDouble() : double.tryParse('$v');
+        if (key.isNotEmpty && limit != null && limit.isFinite && limit > 0) {
+          categoryBudgets[key] = limit;
+        }
+      });
+    }
     return BackupData(
       subscriptions: subscriptions,
       payments: payments,
       priceHistory: priceHistory,
       customCategories: customCategories,
+      categoryBudgets: categoryBudgets,
     );
+  }
+
+  static const String encryptedFormatId = 'abonelik_enc_v1';
+  static const int _pbkdf2Iterations = 100000;
+
+  static bool isEncryptedBackupPayload(String raw) {
+    try {
+      final decoded = jsonDecode(raw);
+      return decoded is Map && decoded['format'] == encryptedFormatId;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Düz JSON yedeğini PBKDF2-HMAC-SHA256 + AES-256-GCM ile şifreler.
+  /// Aynı zarf biçimi Web PWA (`crypto.subtle`) ile %100 uyumludur.
+  static Future<String> encryptBackupJson(
+    String plainJson,
+    String password,
+  ) async {
+    if (password.isEmpty) {
+      throw ArgumentError('Yedek şifreleme parolası boş olamaz.');
+    }
+    final rng = Random.secure();
+    final salt = List<int>.generate(16, (_) => rng.nextInt(256));
+    final nonce = List<int>.generate(12, (_) => rng.nextInt(256));
+    final kdf = Pbkdf2.hmacSha256(
+      iterations: _pbkdf2Iterations,
+      bits: 256,
+    );
+    final secretKey = await kdf.deriveKeyFromPassword(
+      password: password,
+      nonce: salt,
+    );
+    final aesGcm = AesGcm.with256bits();
+    final box = await aesGcm.encrypt(
+      utf8.encode(plainJson),
+      secretKey: secretKey,
+      nonce: nonce,
+    );
+    return jsonEncode({
+      'format': encryptedFormatId,
+      'kdf': 'PBKDF2-HMAC-SHA256',
+      'iterations': _pbkdf2Iterations,
+      'cipher': 'AES-256-GCM',
+      'salt': base64Encode(salt),
+      'nonce': base64Encode(box.nonce),
+      'ciphertext': base64Encode(box.cipherText),
+      'mac': base64Encode(box.mac.bytes),
+    });
+  }
+
+  /// Şifreli `.json.enc` zarfını verilen parolayla çözer.
+  static Future<String> decryptBackupJson(
+    String encryptedPayload,
+    String password,
+  ) async {
+    if (password.isEmpty) {
+      throw const FormatException('Şifreli yedek için parola gereklidir.');
+    }
+    final dynamic decoded;
+    try {
+      decoded = jsonDecode(encryptedPayload);
+    } catch (_) {
+      throw const FormatException('Şifreli yedek dosyası okunamadı.');
+    }
+    if (decoded is! Map || decoded['format'] != encryptedFormatId) {
+      throw const FormatException('Desteklenmeyen şifreli yedek biçimi.');
+    }
+    try {
+      final iterations = (decoded['iterations'] as num?)?.toInt() ?? _pbkdf2Iterations;
+      if (iterations < 1000 || iterations > 2000000) {
+        throw const FormatException('Geçersiz KDF parametreleri.');
+      }
+      final salt = base64Decode(decoded['salt'] as String);
+      final nonce = base64Decode(decoded['nonce'] as String);
+      final cipherText = base64Decode(decoded['ciphertext'] as String);
+      final macBytes = base64Decode(decoded['mac'] as String);
+
+      final kdf = Pbkdf2.hmacSha256(iterations: iterations, bits: 256);
+      final secretKey = await kdf.deriveKeyFromPassword(
+        password: password,
+        nonce: salt,
+      );
+      final aesGcm = AesGcm.with256bits();
+      final clearBytes = await aesGcm.decrypt(
+        SecretBox(cipherText, nonce: nonce, mac: Mac(macBytes)),
+        secretKey: secretKey,
+      );
+      return utf8.decode(clearBytes);
+    } on FormatException {
+      rethrow;
+    } catch (_) {
+      throw const FormatException('Parola hatalı veya şifreli yedek dosyası bozuk.');
+    }
+  }
+
+  /// Parola korumalı `.json.enc` yedek dosyasını oluşturup paylaşır.
+  static Future<void> exportEncryptedBackupAndShare(String password) async {
+    final plain = await buildBackupJson();
+    final encrypted = await encryptBackupJson(plain, password);
+
+    final dir = await getApplicationDocumentsDirectory();
+    final file = File('${dir.path}/abonelikler_yedek.json.enc');
+    await file.writeAsString(encrypted, flush: true);
+
+    await Share.shareXFiles(
+      [XFile(file.path, mimeType: 'application/octet-stream')],
+      subject: 'Abonelik Yöneticisi Şifreli Yedeği (.json.enc)',
+    );
+  }
+
+  /// Kullanıcının seçtiği JSON veya `.json.enc` dosya içeriğini ham metin olarak okur.
+  static Future<String?> pickRawBackupContent() async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['json', 'enc'],
+    );
+    final path = result?.files.single.path;
+    if (path == null) return null;
+    return File(path).readAsString();
   }
 
   /// Yedek dosyasını paylaşım menüsüyle verir.
@@ -427,6 +587,12 @@ class ExportService {
     if (data.customCategories.isNotEmpty || (replace && CategoryCatalog.custom.isNotEmpty)) {
       await CategoryCatalog.restoreCustomCategories(
         data.customCategories,
+        replace: replace,
+      );
+    }
+    if (data.categoryBudgets.isNotEmpty || replace) {
+      await CategoryBudgetService.restoreAll(
+        data.categoryBudgets,
         replace: replace,
       );
     }
@@ -491,16 +657,30 @@ class ExportService {
       buffer.writeln('DTSTART;VALUE=DATE:${_icsDate(next)}');
       buffer.writeln(
         'SUMMARY:${_escapeIcs(s.name)} yenileme '
-        '(${s.price.toStringAsFixed(2)} ${s.currency})',
+        '(${s.effectivePrice.toStringAsFixed(2)} ${s.currency})',
       );
-      buffer.writeln(
-        'RRULE:FREQ=${s.billingCycle == 'yearly' ? 'YEARLY' : 'MONTHLY'};'
-        'INTERVAL=1',
-      );
+      buffer.writeln(_icsRruleFor(s));
       buffer.writeln('END:VEVENT');
     }
     buffer.writeln('END:VCALENDAR');
     return buffer.toString();
+  }
+
+  static String _icsRruleFor(Subscription s) {
+    switch (s.billingCycle) {
+      case 'weekly':
+        return 'RRULE:FREQ=WEEKLY;INTERVAL=1';
+      case 'quarterly':
+        return 'RRULE:FREQ=MONTHLY;INTERVAL=3';
+      case 'semiannual':
+        return 'RRULE:FREQ=MONTHLY;INTERVAL=6';
+      case 'yearly':
+        return 'RRULE:FREQ=YEARLY;INTERVAL=1';
+      case 'custom':
+        return 'RRULE:FREQ=DAILY;INTERVAL=${s.effectiveCustomCycleDays}';
+      default:
+        return 'RRULE:FREQ=MONTHLY;INTERVAL=1';
+    }
   }
 
   /// ICS dosyasını paylaşım menüsüyle verir.
@@ -525,12 +705,14 @@ class BackupData {
   final List<Payment> payments;
   final List<PriceHistory> priceHistory;
   final List<CategoryInfo> customCategories;
+  final Map<String, double> categoryBudgets;
 
   const BackupData({
     required this.subscriptions,
     required this.payments,
     this.priceHistory = const [],
     this.customCategories = const [],
+    this.categoryBudgets = const {},
   });
 }
 

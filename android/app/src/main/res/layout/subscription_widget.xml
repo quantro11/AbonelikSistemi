@@ -23,11 +23,23 @@
             android:maxLines="1" />
 
         <TextView
+            android:id="@+id/widget_summary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:text="Yaklaşan yenilemeler"
+            android:textColor="#90CAF9"
+            android:textSize="11sp"
+            android:textStyle="bold"
+            android:ellipsize="end"
+            android:maxLines="1" />
+
+        <TextView
             android:id="@+id/widget_text"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:layout_marginTop="6dp"
-            android:text="Sonraki 14 günde yenileme yok."
+            android:text="Sonraki 30 günde yenileme yok."
             android:textColor="#FFFFFF"
             android:textSize="12sp"
             android:gravity="top|start"

@@ -15,7 +15,7 @@ class AppDatabase {
 
   /// Şema sürümü. Değişiklik yapıldığında bir üst sayıya çekilir ve
   /// [onUpgrade] içine eski sürümden gelen migration'lar eklenir.
-  static const int schemaVersion = 5;
+  static const int schemaVersion = 6;
 
   /// Testlerde normal dosya yolunu geçersiz kılar (örn. `:memory:`).
   @visibleForTesting
@@ -53,7 +53,14 @@ class AppDatabase {
             status TEXT NOT NULL DEFAULT 'active',
             category TEXT NOT NULL DEFAULT 'other',
             trial_end_date TEXT,
-            reminder_days INTEGER NOT NULL DEFAULT 3
+            reminder_days INTEGER NOT NULL DEFAULT 3,
+            custom_cycle_days INTEGER,
+            split_count INTEGER NOT NULL DEFAULT 1,
+            payment_method TEXT,
+            notes TEXT,
+            cancel_url TEXT,
+            review_interval_days INTEGER,
+            last_reviewed_at TEXT
           )
         ''');
         await db.execute('''
@@ -116,6 +123,29 @@ class AppDatabase {
             )
           ''');
         }
+        if (oldVersion < 6) {
+          await db.execute(
+            'ALTER TABLE subscriptions ADD COLUMN custom_cycle_days INTEGER',
+          );
+          await db.execute(
+            'ALTER TABLE subscriptions ADD COLUMN split_count INTEGER NOT NULL DEFAULT 1',
+          );
+          await db.execute(
+            'ALTER TABLE subscriptions ADD COLUMN payment_method TEXT',
+          );
+          await db.execute(
+            'ALTER TABLE subscriptions ADD COLUMN notes TEXT',
+          );
+          await db.execute(
+            'ALTER TABLE subscriptions ADD COLUMN cancel_url TEXT',
+          );
+          await db.execute(
+            'ALTER TABLE subscriptions ADD COLUMN review_interval_days INTEGER',
+          );
+          await db.execute(
+            'ALTER TABLE subscriptions ADD COLUMN last_reviewed_at TEXT',
+          );
+        }
       },
     );
   }
@@ -127,17 +157,10 @@ class AppDatabase {
     bool recordInitialPriceHistory = true,
   }) async {
     final db = await database;
-    final id = await db.insert('subscriptions', {
-      'name': subscription.name,
-      'price': subscription.price,
-      'currency': subscription.currency,
-      'billing_cycle': subscription.billingCycle,
-      'start_date': subscription.startDate.toIso8601String(),
-      'status': subscription.status,
-      'category': subscription.category,
-      'trial_end_date': subscription.trialEndDate?.toIso8601String(),
-      'reminder_days': subscription.reminderDays,
-    });
+    final id = await db.insert(
+      'subscriptions',
+      subscription.toMap()..remove('id'),
+    );
     if (id != 0 && recordInitialPriceHistory) {
       // İlk fiyat kaydını at; geçmiş grafiği bunun üzerine kurulur.
       await insertPriceHistory(PriceHistory(
@@ -277,6 +300,38 @@ class AppDatabase {
       {'status': Subscription.active},
       where: 'id = ?',
       whereArgs: [id],
+    );
+  }
+
+  /// Kullanım/iptal kontrolünü onaylandı olarak işaretler.
+  Future<void> markSubscriptionReviewed(int id, {DateTime? reviewedAt}) async {
+    final db = await database;
+    await db.update(
+      'subscriptions',
+      {'last_reviewed_at': (reviewedAt ?? DateTime.now()).toIso8601String()},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
+  /// Tek dokunuşla yenileme ödemesini kaydeder (varsa ortak pay tutarıyla).
+  Future<int> confirmRenewalPayment(
+    Subscription subscription, {
+    DateTime? paidAt,
+    String? note,
+  }) async {
+    final effectiveNote = note ??
+        (subscription.isShared
+            ? 'Yenileme onayı (1/${subscription.effectiveSplitCount} pay)'
+            : 'Yenileme onayı');
+    return insertPayment(
+      Payment(
+        subscriptionId: subscription.id!,
+        amount: double.parse(subscription.effectivePrice.toStringAsFixed(2)),
+        currency: subscription.currency,
+        paidAt: paidAt ?? DateTime.now(),
+        note: effectiveNote,
+      ),
     );
   }
 

@@ -4,7 +4,7 @@ description: >-
   Yönetimi uygulaması. SQLite yerel veritabanı, yerel bildirimler ve
   arka plan servisi içerir.
 publish_to: 'none'
-version: 2.3.0+9
+version: 2.4.0+10
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
@@ -14,8 +14,12 @@ dependencies:
     sdk: flutter
   cupertino_icons: ^1.0.8
 
-  # PIN kilidi için yerel SHA-256 özetleme
+  # PIN kilidi ve şifreli yedek (.json.enc) için kriptografi
   crypto: ^3.0.3
+  cryptography: ^2.9.0
+
+  # Biyometrik kilit (parmak izi / yüz tanıma)
+  local_auth: ^2.3.0
 
   # Yerel veritabanı (SQLite)
   sqflite: ^2.3.3

@@ -4,6 +4,8 @@ import 'dart:math';
 import 'package:crypto/crypto.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'biometric_auth_service.dart';
+
 /// Yerel 4 haneli PIN kilidi servisi.
 ///
 /// PIN düz metin olarak saklanmaz; cihazda üretilen rastgele bir tuz (salt)
@@ -52,6 +54,7 @@ class PinLockService {
     await prefs.remove(_keySalt);
     await prefs.remove(_keyFailedAttempts);
     await prefs.remove(_keyLockoutUntil);
+    await BiometricAuthService.setEnabled(false);
   }
 
   /// Çok fazla hatalı deneme sonrası bekleme süresi kaldıysa döndürür.

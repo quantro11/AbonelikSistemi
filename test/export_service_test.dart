@@ -1,10 +1,12 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:subscription_manager/database/app_database.dart';
 import 'package:subscription_manager/models/payment.dart';
 import 'package:subscription_manager/models/subscription.dart';
+import 'package:subscription_manager/services/category_budget_service.dart';
 import 'package:subscription_manager/services/export_service.dart';
 
 void main() {
@@ -14,6 +16,7 @@ void main() {
   });
 
   setUp(() async {
+    SharedPreferences.setMockInitialValues({});
     AppDatabase.overrideDatabasePath = inMemoryDatabasePath;
     await AppDatabase.instance.resetForTesting();
     await AppDatabase.instance.database;
@@ -286,5 +289,60 @@ void main() {
         await db.getPriceHistoryForSubscription(restoredSub.id!);
     expect(restoredHistory, hasLength(2));
     expect(restoredHistory.map((h) => h.price).toList(), [100, 180]);
+  });
+
+  test('parola şifreli yedek (.json.enc) AES-256-GCM döngüsü ve hatalı parola reddi', () async {
+    final db = AppDatabase.instance;
+    await db.insertSubscription(Subscription(
+      name: 'Ortak Netflix',
+      price: 400,
+      currency: 'TRY',
+      billingCycle: 'quarterly',
+      splitCount: 4,
+      paymentMethod: 'Enpara •••• 1234',
+      startDate: DateTime(2026, 1, 1),
+    ));
+    await CategoryBudgetService.setLimit('video', 500);
+
+    final plain = await ExportService.buildBackupJson();
+    final encrypted = await ExportService.encryptBackupJson(plain, 'GizliParola123!');
+
+    expect(ExportService.isEncryptedBackupPayload(encrypted), isTrue);
+    expect(ExportService.isEncryptedBackupPayload(plain), isFalse);
+    expect(encrypted, isNot(contains('Ortak Netflix')));
+
+    final decrypted = await ExportService.decryptBackupJson(
+      encrypted,
+      'GizliParola123!',
+    );
+    final parsed = ExportService.parseBackupJson(decrypted);
+    expect(parsed.subscriptions.single.splitCount, 4);
+    expect(parsed.subscriptions.single.paymentMethod, 'Enpara •••• 1234');
+    expect(parsed.categoryBudgets['video'], 500);
+
+    await expectLater(
+      ExportService.decryptBackupJson(encrypted, 'YanlisParola'),
+      throwsFormatException,
+    );
+  });
+
+  test('buildIcs esnek döngüler için doğru RRULE üretir', () {
+    final ics = ExportService.buildIcs([
+      makeSub(name: 'Haftalık', billingCycle: 'weekly'),
+      makeSub(name: '3 Aylık', billingCycle: 'quarterly'),
+      makeSub(name: '6 Aylık', billingCycle: 'semiannual'),
+      Subscription(
+        name: '10 Günlük',
+        price: 50,
+        currency: 'TRY',
+        billingCycle: 'custom',
+        customCycleDays: 10,
+        startDate: DateTime(2026, 1, 1),
+      ),
+    ]);
+    expect(ics, contains('RRULE:FREQ=WEEKLY;INTERVAL=1'));
+    expect(ics, contains('RRULE:FREQ=MONTHLY;INTERVAL=3'));
+    expect(ics, contains('RRULE:FREQ=MONTHLY;INTERVAL=6'));
+    expect(ics, contains('RRULE:FREQ=DAILY;INTERVAL=10'));
   });
 }

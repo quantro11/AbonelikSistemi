@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Abonelik Yöneticisi v2.0 — %100 Çevrimdışı Kişisel Finans</title>
-  <meta name="description" content="Sunucusuz, reklamsız, %100 çevrimdışı Android abonelik takip uygulaması. Hızlı şablonlar, PIN kilidi, zam analizi, 12 aylık projeksiyon ve yenileme bildirimleri." />
+  <title>Abonelik Yöneticisi v2.4 — %100 Çevrimdışı Kişisel Finans</title>
+  <meta name="description" content="Sunucusuz, reklamsız, %100 çevrimdışı Android ve Web abonelik takip uygulaması. Esnek döngüler, ortak paylaşım, fatura/SMS & banka CSV eşleştirici, kategori bütçeleri, biyometrik + PIN kilidi ve şifreli (.json.enc) yedekleme." />
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/png" href="icons/icon-192.png" />
   <meta name="theme-color" content="#3949ab" />
@@ -118,7 +118,7 @@
     <header>
       <div class="brand">
         <span>Abonelik Yöneticisi</span>
-        <span class="badge" id="version-badge">v2.0.0</span>
+        <span class="badge" id="version-badge">v2.4.0</span>
       </div>
       <nav>
         <a href="app.html" style="color:#818cf8;font-weight:700;">Canlı Web App</a>
@@ -143,13 +143,13 @@
               Tarayıcıda Hemen Kullan (Web App)
             </a>
             <a class="btn btn-secondary" id="apk-download" href="https://github.com/quantro11/AbonelikSistemi/releases/latest">
-              Android APK İndir (v2.0.0)
+              Android APK İndir (v2.4.0)
             </a>
           </div>
           <div class="trust-row">
             <span>✓ Android APK + Kurulabilir Çevrimdışı PWA (iOS & Masaüstü)</span>
-            <span>✓ 4 haneli SHA-256 PIN kilidi</span>
-            <span>✓ Android ↔ Web JSON v2 tam yedek uyumu</span>
+            <span>✓ Biyometrik & 4 haneli SHA-256 PIN kilidi</span>
+            <span>✓ Android ↔ Web JSON v2 & şifreli (.json.enc) tam uyum</span>
           </div>
         </div>
 
@@ -182,32 +182,32 @@
       </section>
 
       <section id="ozellikler">
-        <h2 class="section-title">v2.0 ile Gelen Güçlü Araçlar</h2>
-        <p class="section-sub">Hem günlük takip hem uzun vadeli finansal planlama için tasarlandı.</p>
+        <h2 class="section-title">v2.4 ile Gelen Güçlü Araçlar</h2>
+        <p class="section-sub">Hem günlük takip hem çevrimdışı otomasyon ve uzun vadeli finansal planlama için tasarlandı.</p>
         <div class="grid">
           <div class="card">
-            <h3>16 Hazır Servis Şablonu</h3>
-            <p>Netflix, Spotify, YouTube Premium, ChatGPT Plus, iCloud+ ve daha fazlasını tek dokunuşla ekle.</p>
+            <h3>Fatura / SMS & Banka CSV Eşleştirici</h3>
+            <p>Banka SMS'i veya fatura metnini yapıştırarak formu doldur; banka CSV ekstrendeki tekrarlayan ödemeleri güven puanıyla yakala.</p>
           </div>
           <div class="card">
-            <h3>4 Haneli Yerel PIN Kilidi</h3>
-            <p>Rastgele tuzlu SHA-256 doğrulama, 5 hatalı denemede bekleme koruması ve arka planda otomatik kilitleme.</p>
+            <h3>Esnek Döngüler & Ortak Paylaşım</h3>
+            <p>Haftalık, aylık, 3/6 aylık, yıllık veya her N günde bir yenileme; ortak aile planlarında kişi başı kendi payını takip et.</p>
           </div>
           <div class="card">
-            <h3>Zam Analizi & Fiyat Geçmişi</h3>
-            <p>Her fiyat güncellemesi otomatik kaydedilir; hangi servisin yüzde kaç zamlandığını ve yıllık ek maliyetini gör.</p>
+            <h3>Biyometrik + PIN Kilidi & Şifreli Yedek</h3>
+            <p>Parmak izi / yüz tanıma destekli 4 haneli PIN kilidi ve parola korumalı AES-256-GCM (.json.enc) tam yedekleme.</p>
           </div>
           <div class="card">
-            <h3>12 Aylık Ödeme Projeksiyonu</h3>
-            <p>Yıllık aboneliklerin hangi aylarda yüksek fatura çıkaracağını önceden gör ve bütçeni ona göre ayarla.</p>
+            <h3>Kategori Bütçeleri & Zam Analizi</h3>
+            <p>Her kategoriye ayrı aylık tavan belirle, fiyat artışlarını yüzde + yıllık etkiyle yakala ve 12 aylık nakit çıkışını gör.</p>
           </div>
           <div class="card">
-            <h3>Akıllı Yenileme & Deneme Uyarıları</h3>
-            <p>Her abonelik için 1, 3 veya 7 gün önce yerel bildirim + ücretsiz deneme bitmeden önce otomatik uyarı.</p>
+            <h3>Tek Dokunuşla Onay & Kullanım Kontrolü</h3>
+            <p>Yenileme gününde tek dokunuşla ödeme onayla; kullanmadığın servisleri yakalamak için periyodik kullanım kontrolü kur.</p>
           </div>
           <div class="card">
-            <h3>Takvim, Widget & Tam Yedek</h3>
-            <p>Aylık yenileme takvimi, Android ana ekran widget'ı, JSON v2 tam yedekleme, CSV ve takvim (.ics) aktarımı.</p>
+            <h3>Tablet Çift Panel, Widget & Sesli Asistan</h3>
+            <p>Geniş tabletlerde çift panel düzen, 5 para birimi (TRY/USD/EUR/GBP/CHF), özel kategoriler, Siri & Google Asistan komutları.</p>
           </div>
         </div>
       </section>

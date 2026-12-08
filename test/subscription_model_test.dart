@@ -139,6 +139,159 @@ void main() {
       expect(restored.category, 'other');
       expect(restored.reminderDays, Subscription.defaultReminderDays);
       expect(restored.trialEndDate, isNull);
+      expect(restored.splitCount, 1);
+      expect(restored.customCycleDays, isNull);
+      expect(restored.paymentMethod, isNull);
+      expect(restored.notes, isNull);
+      expect(restored.cancelUrl, isNull);
+      expect(restored.reviewIntervalDays, isNull);
+      expect(restored.lastReviewedAt, isNull);
+    });
+
+    test('esnek döngüler, ortak paylaşım ve yeni meta alanlar korunur', () {
+      final sub = Subscription(
+        id: 11,
+        name: 'Netflix Aile',
+        price: 400,
+        currency: 'TRY',
+        billingCycle: 'custom',
+        customCycleDays: 15,
+        splitCount: 4,
+        paymentMethod: 'Enpara •••• 1234',
+        notes: 'Aile hesabı',
+        cancelUrl: 'https://netflix.com/cancel',
+        reviewIntervalDays: 60,
+        lastReviewedAt: DateTime(2026, 2, 1),
+        startDate: DateTime(2026, 1, 1),
+      );
+      final restored = Subscription.fromMap(sub.toMap());
+      expect(restored.billingCycle, 'custom');
+      expect(restored.customCycleDays, 15);
+      expect(restored.splitCount, 4);
+      expect(restored.effectivePrice, closeTo(100, 0.001));
+      expect(restored.isShared, isTrue);
+      expect(restored.paymentMethod, 'Enpara •••• 1234');
+      expect(restored.notes, 'Aile hesabı');
+      expect(restored.cancelUrl, 'https://netflix.com/cancel');
+      expect(restored.reviewIntervalDays, 60);
+      expect(restored.lastReviewedAt, DateTime(2026, 2, 1));
+    });
+  });
+
+  group('Esnek fatura döngüleri ve ortak paylaşım', () {
+    test('haftalık, 3 aylık, 6 aylık ve özel gün döngüsü nextRenewalDateFrom', () {
+      final weekly = Subscription(
+        name: 'Haftalık',
+        price: 70,
+        currency: 'TRY',
+        billingCycle: 'weekly',
+        startDate: DateTime(2026, 1, 1),
+      );
+      expect(
+        weekly.nextRenewalDateFrom(DateTime(2026, 1, 10)),
+        DateTime(2026, 1, 15),
+      );
+
+      final quarterly = Subscription(
+        name: '3 Aylık',
+        price: 300,
+        currency: 'TRY',
+        billingCycle: 'quarterly',
+        startDate: DateTime(2026, 1, 31),
+      );
+      expect(
+        quarterly.nextRenewalDateFrom(DateTime(2026, 2, 1)),
+        DateTime(2026, 4, 30),
+      );
+
+      final semiannual = Subscription(
+        name: '6 Aylık',
+        price: 600,
+        currency: 'TRY',
+        billingCycle: 'semiannual',
+        startDate: DateTime(2026, 1, 15),
+      );
+      expect(
+        semiannual.nextRenewalDateFrom(DateTime(2026, 3, 1)),
+        DateTime(2026, 7, 15),
+      );
+
+      final custom = Subscription(
+        name: '10 Günde Bir',
+        price: 100,
+        currency: 'TRY',
+        billingCycle: 'custom',
+        customCycleDays: 10,
+        startDate: DateTime(2026, 1, 1),
+      );
+      expect(
+        custom.nextRenewalDateFrom(DateTime(2026, 1, 15)),
+        DateTime(2026, 1, 21),
+      );
+    });
+
+    test('occurrencesInMonth ay içindeki tüm yenilemeleri döndürür', () {
+      final weekly = Subscription(
+        name: 'Haftalık',
+        price: 50,
+        currency: 'TRY',
+        billingCycle: 'weekly',
+        startDate: DateTime(2026, 3, 1),
+      );
+      final marchDates = weekly.occurrencesInMonth(2026, 3);
+      expect(marchDates, [
+        DateTime(2026, 3, 1),
+        DateTime(2026, 3, 8),
+        DateTime(2026, 3, 15),
+        DateTime(2026, 3, 22),
+        DateTime(2026, 3, 29),
+      ]);
+    });
+
+    test('ortak paylaşım (splitCount) ve aylık eşdeğer hesapları doğru bölünür', () {
+      final sharedMonthly = Subscription(
+        name: 'YouTube Aile',
+        price: 400,
+        currency: 'TRY',
+        billingCycle: 'monthly',
+        splitCount: 4,
+        startDate: DateTime(2026, 1, 1),
+      );
+      expect(sharedMonthly.effectivePrice, closeTo(100, 0.001));
+      expect(sharedMonthly.monthlyEquivalent, closeTo(100, 0.001));
+
+      final quarterly = Subscription(
+        name: 'Quarterly',
+        price: 300,
+        currency: 'TRY',
+        billingCycle: 'quarterly',
+        startDate: DateTime(2026, 1, 1),
+      );
+      expect(quarterly.monthlyEquivalent, closeTo(100, 0.001));
+
+      final weekly = Subscription(
+        name: 'Weekly',
+        price: 120,
+        currency: 'TRY',
+        billingCycle: 'weekly',
+        startDate: DateTime(2026, 1, 1),
+      );
+      expect(weekly.monthlyEquivalent, closeTo(520, 0.001));
+    });
+
+    test('needsUsageReviewFrom inceleme aralığını kontrol eder', () {
+      final sub = Subscription(
+        name: 'Gym',
+        price: 500,
+        currency: 'TRY',
+        billingCycle: 'monthly',
+        reviewIntervalDays: 30,
+        startDate: DateTime(2026, 1, 1),
+      );
+      expect(sub.needsUsageReviewFrom(DateTime(2026, 1, 20)), isFalse);
+      expect(sub.needsUsageReviewFrom(DateTime(2026, 2, 1)), isTrue);
+      final reviewed = sub.copyWith(lastReviewedAt: DateTime(2026, 2, 1));
+      expect(reviewed.needsUsageReviewFrom(DateTime(2026, 2, 15)), isFalse);
     });
   });
 }

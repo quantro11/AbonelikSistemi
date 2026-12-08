@@ -113,4 +113,57 @@ void main() {
     final total = projection.fold<double>(0, (sum, m) => sum + m.amount);
     expect(total, closeTo(2400, 0.001));
   });
+
+  test('computeMonthlyProjection ortak paylaşım ve 3 aylık/haftalık döngüleri hesaplar', () {
+    final sharedQuarterly = Subscription(
+      id: 1,
+      name: 'Ortak 3 Aylık',
+      price: 600,
+      currency: 'TRY',
+      billingCycle: 'quarterly',
+      splitCount: 2,
+      startDate: DateTime(2026, 1, 10),
+    );
+    final projection = AnalyticsService.computeMonthlyProjection(
+      activeSubscriptions: [sharedQuarterly],
+      displayCurrency: 'TRY',
+      months: 6,
+      now: DateTime(2026, 1, 1),
+    );
+    expect(projection[0].amount, closeTo(300, 0.001));
+    expect(projection[1].amount, 0);
+    expect(projection[2].amount, 0);
+    expect(projection[3].amount, closeTo(300, 0.001));
+  });
+
+  test('computeCategoryBudgets kategori limitlerini aşım oranına göre sıralar', () {
+    final video = Subscription(
+      id: 1,
+      name: 'Netflix',
+      price: 300,
+      currency: 'TRY',
+      billingCycle: 'monthly',
+      category: 'video',
+      startDate: DateTime(2026, 1, 1),
+    );
+    final music = Subscription(
+      id: 2,
+      name: 'Spotify',
+      price: 60,
+      currency: 'TRY',
+      billingCycle: 'monthly',
+      category: 'music',
+      startDate: DateTime(2026, 1, 1),
+    );
+    final statuses = AnalyticsService.computeCategoryBudgets(
+      activeSubscriptions: [video, music],
+      budgetsByCategory: const {'video': 250, 'music': 120},
+      displayCurrency: 'TRY',
+    );
+    expect(statuses, hasLength(2));
+    expect(statuses.first.categoryKey, 'video');
+    expect(statuses.first.isExceeded, isTrue);
+    expect(statuses.last.categoryKey, 'music');
+    expect(statuses.last.isExceeded, isFalse);
+  });
 }

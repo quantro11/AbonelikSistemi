@@ -47,6 +47,8 @@
 	<true/>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Uygulama içi sesli komut özelliğini kullandığınızda sesinizi dinlemek için kullanılır.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Abonelik Yöneticisi kilidini Face ID veya Touch ID ile açmak için kullanılır.</string>
 	<key>NSSiriUsageDescription</key>
 	<string>Aboneliklerinizi Siri ve Kestirmeler üzerinden sesle silmek, eklemek, iptal etmek ve sorgulamak için kullanılır.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>

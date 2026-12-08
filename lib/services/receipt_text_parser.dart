@@ -285,6 +285,21 @@ class ReceiptTextParser {
       billingCycle = 'yearly';
       signals.add('Döngü: Yıllık');
     } else if (RegExp(
+      r'\b(6\s*aylik|alti\s*aylik|semiannual|semi-annual|half[\s-]*yearly)\b',
+    ).hasMatch(ascii)) {
+      billingCycle = 'semiannual';
+      signals.add('Döngü: 6 Aylık');
+    } else if (RegExp(
+      r'\b(3\s*aylik|uc\s*aylik|ceyrek|quarterly)\b',
+    ).hasMatch(ascii)) {
+      billingCycle = 'quarterly';
+      signals.add('Döngü: 3 Aylık');
+    } else if (RegExp(
+      r'\b(haftalik|her\s*hafta|weekly|/week)\b',
+    ).hasMatch(ascii)) {
+      billingCycle = 'weekly';
+      signals.add('Döngü: Haftalık');
+    } else if (RegExp(
       r'\b(aylik|monthly|her\s*ay|/ay|/mo|/month)\b',
     ).hasMatch(ascii)) {
       billingCycle = 'monthly';

@@ -318,4 +318,38 @@ void main() {
     final allHistory = await db.getAllPriceHistory();
     expect(allHistory, hasLength(3));
   });
+
+  test('yeni alanlar (paylaşım, kart, not, iptal URL, kullanım kontrolü) ve onaylar', () async {
+    final db = AppDatabase.instance;
+    final id = await db.insertSubscription(Subscription(
+      name: 'Netflix Aile',
+      price: 400,
+      currency: 'TRY',
+      billingCycle: 'quarterly',
+      startDate: DateTime(2026, 1, 1),
+      splitCount: 4,
+      paymentMethod: 'Enpara •••• 1234',
+      notes: 'Ortak ödeme',
+      cancelUrl: 'https://netflix.com/account',
+      reviewIntervalDays: 30,
+    ));
+
+    final saved = (await db.getSubscriptionById(id))!;
+    expect(saved.billingCycle, 'quarterly');
+    expect(saved.splitCount, 4);
+    expect(saved.paymentMethod, 'Enpara •••• 1234');
+    expect(saved.notes, 'Ortak ödeme');
+    expect(saved.cancelUrl, 'https://netflix.com/account');
+    expect(saved.reviewIntervalDays, 30);
+
+    await db.confirmRenewalPayment(saved, paidAt: DateTime(2026, 4, 1));
+    final payments = await db.getPaymentsForSubscription(id);
+    expect(payments, hasLength(1));
+    expect(payments.single.amount, closeTo(100, 0.001));
+    expect(payments.single.note, contains('1/4'));
+
+    await db.markSubscriptionReviewed(id, reviewedAt: DateTime(2026, 4, 2));
+    final reviewed = (await db.getSubscriptionById(id))!;
+    expect(reviewed.lastReviewedAt, DateTime(2026, 4, 2));
+  });
 }

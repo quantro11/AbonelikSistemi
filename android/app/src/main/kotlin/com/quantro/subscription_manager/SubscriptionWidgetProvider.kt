@@ -21,9 +21,12 @@ class SubscriptionWidgetProvider : AppWidgetProvider() {
     ) {
         appWidgetIds.forEach { appWidgetId ->
             val prefs = HomeWidgetPlugin.getData(context)
-            val text = prefs.getString("widget_text", "Sonraki 14 günde yenileme yok.")
-                ?: "Sonraki 14 günde yenileme yok."
+            val summary = prefs.getString("widget_summary", "Yaklaşan yenilemeler")
+                ?: "Yaklaşan yenilemeler"
+            val text = prefs.getString("widget_text", "Sonraki 30 günde yenileme yok.")
+                ?: "Sonraki 30 günde yenileme yok."
             val views = RemoteViews(context.packageName, R.layout.subscription_widget)
+            views.setTextViewText(R.id.widget_summary, summary)
             views.setTextViewText(R.id.widget_text, text)
             views.setOnClickPendingIntent(
                 R.id.widget_root,

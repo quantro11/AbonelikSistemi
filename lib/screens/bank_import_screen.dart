@@ -61,62 +61,11 @@ class _BankImportScreenState extends State<BankImportScreen> {
 
   Future<void> _pasteCsvText() async {
     if (_busy) return;
-    final controller = TextEditingController();
     final raw = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
-      builder: (context) => Padding(
-        padding: EdgeInsets.only(
-          left: 16,
-          right: 16,
-          top: 16,
-          bottom: MediaQuery.of(context).viewInsets.bottom + 16,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Banka CSV Metni Yapıştır',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                TextButton.icon(
-                  onPressed: () async {
-                    final clip = await Clipboard.getData(Clipboard.kTextPlain);
-                    if (clip?.text != null) {
-                      controller.text = clip!.text!;
-                    }
-                  },
-                  icon: const Icon(Icons.paste, size: 18),
-                  label: const Text('Panodan Al'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: controller,
-              maxLines: 7,
-              decoration: const InputDecoration(
-                hintText: 'Tarih;Açıklama;Tutar;Para Birimi\n'
-                    '05.11.2026;NETFLIX.COM;-189,99;TRY\n'
-                    '05.12.2026;NETFLIX.COM;-189,99;TRY',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 12),
-            FilledButton.icon(
-              onPressed: () => Navigator.of(context).pop(controller.text),
-              icon: const Icon(Icons.analytics_outlined),
-              label: const Text('Ekstreyi Çözümle'),
-            ),
-          ],
-        ),
-      ),
+      builder: (_) => const _CsvPasteSheet(),
     );
-    controller.dispose();
     if (raw == null || raw.trim().isEmpty) return;
 
     setState(() => _busy = true);
@@ -291,7 +240,7 @@ class _BankImportScreenState extends State<BankImportScreen> {
                 final sym = CurrencyConverter.symbols[draft.currency] ?? '';
                 final confPct = (draft.confidence * 100).round();
                 final cycleLabel =
-                    draft.billingCycle == 'yearly' ? 'Yıllık' : 'Aylık';
+                    Subscription.cycleLabelFor(draft.billingCycle);
                 return Card(
                   child: CheckboxListTile(
                     value: _selectedIndices.contains(i),
@@ -408,6 +357,80 @@ class _BankImportScreenState extends State<BankImportScreen> {
               ),
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+class _CsvPasteSheet extends StatefulWidget {
+  const _CsvPasteSheet();
+
+  @override
+  State<_CsvPasteSheet> createState() => _CsvPasteSheetState();
+}
+
+class _CsvPasteSheetState extends State<_CsvPasteSheet> {
+  final TextEditingController _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(
+        left: 16,
+        right: 16,
+        top: 16,
+        bottom: MediaQuery.of(context).viewInsets.bottom + 16,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Text(
+                  'Banka CSV Metni Yapıştır',
+                  style: Theme.of(context).textTheme.titleMedium,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              TextButton.icon(
+                onPressed: () async {
+                  final clip = await Clipboard.getData(Clipboard.kTextPlain);
+                  if (clip?.text != null && mounted) {
+                    _controller.text = clip!.text!;
+                  }
+                },
+                icon: const Icon(Icons.paste, size: 18),
+                label: const Text('Panodan Al'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _controller,
+            maxLines: 7,
+            decoration: const InputDecoration(
+              hintText: 'Tarih;Açıklama;Tutar;Para Birimi\n'
+                  '05.11.2026;NETFLIX.COM;-189,99;TRY\n'
+                  '05.12.2026;NETFLIX.COM;-189,99;TRY',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 12),
+          FilledButton.icon(
+            onPressed: () => Navigator.of(context).pop(_controller.text),
+            icon: const Icon(Icons.analytics_outlined),
+            label: const Text('Ekstreyi Çözümle'),
+          ),
         ],
       ),
     );

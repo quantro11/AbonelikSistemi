@@ -33,8 +33,41 @@ class MonthlyProjection {
   });
 }
 
-/// Saf finansal analiz fonksiyonları (zam tespiti ve 12 aylık nakit projeksiyonu).
+/// Kategori bazlı aylık bütçe durumu özeti.
+class CategoryBudgetStatus {
+  final String categoryKey;
+  final double spentDisplay;
+  final double limitDisplay;
+
+  const CategoryBudgetStatus({
+    required this.categoryKey,
+    required this.spentDisplay,
+    required this.limitDisplay,
+  });
+
+  double get ratio => limitDisplay <= 0 ? 0 : spentDisplay / limitDisplay;
+  bool get isExceeded => limitDisplay > 0 && spentDisplay > limitDisplay;
+}
+
+/// Saf finansal analiz fonksiyonları (zam tespiti, kategori bütçeleri ve 12 aylık nakit projeksiyonu).
 class AnalyticsService {
+  static double _cyclesPerYear(Subscription s) {
+    switch (s.billingCycle) {
+      case 'weekly':
+        return 52.0;
+      case 'quarterly':
+        return 4.0;
+      case 'semiannual':
+        return 2.0;
+      case 'yearly':
+        return 1.0;
+      case 'custom':
+        return 365.0 / s.effectiveCustomCycleDays;
+      default:
+        return 12.0;
+    }
+  }
+
   /// Aktif abonelikler içinde ilk kayda göre fiyatı artanları tespit eder
   /// ve yüzde artışa göre büyükten küçüğe sıralar.
   static List<PriceIncreaseAlert> computePriceIncreases({
@@ -75,8 +108,8 @@ class AnalyticsService {
       if (diff <= 0.009) continue;
 
       final percent = (diff / initialInCurrent) * 100;
-      final yearlyDiffOriginal =
-          s.billingCycle == 'yearly' ? diff : diff * 12;
+      final personalDiff = diff / s.effectiveSplitCount;
+      final yearlyDiffOriginal = personalDiff * _cyclesPerYear(s);
       final extraYearlyDisplay = CurrencyConverter.convert(
         yearlyDiffOriginal,
         s.currency,
@@ -96,9 +129,40 @@ class AnalyticsService {
     return alerts;
   }
 
+  /// Tanımlı kategori bütçe limitlerini aktif harcamalarla karşılaştırır.
+  static List<CategoryBudgetStatus> computeCategoryBudgets({
+    required List<Subscription> activeSubscriptions,
+    required Map<String, double> budgetsByCategory,
+    required String displayCurrency,
+  }) {
+    if (budgetsByCategory.isEmpty) return const [];
+    final spentByCat = <String, double>{};
+    for (final s in activeSubscriptions) {
+      if (s.isCancelled) continue;
+      final monthly = CurrencyConverter.convert(
+        s.monthlyEquivalent,
+        s.currency,
+        displayCurrency,
+      );
+      spentByCat[s.category] = (spentByCat[s.category] ?? 0) + monthly;
+    }
+
+    final statuses = <CategoryBudgetStatus>[];
+    budgetsByCategory.forEach((key, limit) {
+      if (limit <= 0 || !limit.isFinite) return;
+      statuses.add(CategoryBudgetStatus(
+        categoryKey: key,
+        spentDisplay: spentByCat[key] ?? 0,
+        limitDisplay: limit,
+      ));
+    });
+    statuses.sort((a, b) => b.ratio.compareTo(a.ratio));
+    return statuses;
+  }
+
   /// Önümüzdeki [months] ay için (bu ay dahil) gerçek nakit çıkış
-  /// projeksiyonunu hesaplar. Yıllık abonelikler yalnızca yenilendikleri ayda
-  /// tam tutarlarıyla yansır.
+  /// projeksiyonunu hesaplar. Her döngü kendi gerçek yenileme aylarında
+  /// kişisel pay tutarıyla yansır.
   static List<MonthlyProjection> computeMonthlyProjection({
     required List<Subscription> activeSubscriptions,
     required String displayCurrency,
@@ -116,14 +180,16 @@ class AnalyticsService {
 
       for (final s in activeSubscriptions) {
         if (s.isCancelled) continue;
-        final hitsMonth = _renewsInMonth(s, monthStart.year, monthStart.month);
-        if (!hitsMonth) continue;
-        total += CurrencyConverter.convert(
-          s.price,
+        final occurrences =
+            s.occurrencesInMonth(monthStart.year, monthStart.month);
+        if (occurrences.isEmpty) continue;
+        final singleOccurrenceDisplay = CurrencyConverter.convert(
+          s.effectivePrice,
           s.currency,
           displayCurrency,
         );
-        count++;
+        total += singleOccurrenceDisplay * occurrences.length;
+        count += occurrences.length;
       }
 
       result.add(MonthlyProjection(
@@ -135,15 +201,5 @@ class AnalyticsService {
     }
 
     return result;
-  }
-
-  static bool _renewsInMonth(Subscription s, int year, int month) {
-    final targetIndex = year * 12 + month;
-    final startIndex = s.startDate.year * 12 + s.startDate.month;
-    if (targetIndex < startIndex) return false;
-    if (s.billingCycle == 'yearly') {
-      return (targetIndex - startIndex) % 12 == 0;
-    }
-    return true;
   }
 }

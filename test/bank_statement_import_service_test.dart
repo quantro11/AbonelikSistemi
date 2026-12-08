@@ -111,4 +111,21 @@ Date,Description,Debit,Currency
     expect(audit, hasLength(2));
     expect(audit.first.sourceLabel, 'ekstre.csv');
   });
+
+  test('haftalık ve 3 aylık tekrar aralıklarını ayırt eder', () {
+    const csv = '''
+Tarih;Açıklama;Tutar;Para Birimi
+2026-10-01;GAZETE HAFTALIK BAYI;-35.00;TRY
+2026-10-08;GAZETE HAFTALIK BAYI;-35.00;TRY
+2026-10-15;GAZETE HAFTALIK BAYI;-35.00;TRY
+2026-04-01;BULUT YAZILIM A.S.;-450.00;TRY
+2026-07-01;BULUT YAZILIM A.S.;-450.00;TRY
+''';
+    final res = BankStatementImportService.analyzeCsv(csv);
+    final weekly = res.candidates.firstWhere((c) => c.billingCycle == 'weekly');
+    final quarterly =
+        res.candidates.firstWhere((c) => c.billingCycle == 'quarterly');
+    expect(weekly.name, contains('Gazete'));
+    expect(quarterly.name, contains('Bulut'));
+  });
 }

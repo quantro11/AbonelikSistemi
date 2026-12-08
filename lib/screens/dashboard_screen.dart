@@ -8,6 +8,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../database/app_database.dart';
 import '../models/categories.dart';
 import '../models/subscription.dart';
+import '../services/analytics_service.dart';
+import '../services/category_budget_service.dart';
 import '../services/notification_service.dart';
 import '../services/voice_assistant_service.dart';
 import '../services/widget_service.dart';
@@ -40,11 +42,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
   double _monthlyTotal = 0;
   String _displayCurrency = 'TRY';
   String? _categoryFilter;
+  String? _paymentMethodFilter;
   String _searchQuery = '';
   _SortOrder _sortOrder = _SortOrder.renewal;
   double _monthlyBudget = 0;
   bool _notificationsDisabled = false;
   bool _loading = true;
+  int? _selectedId;
+  List<String> _availablePaymentMethods = const [];
+  List<CategoryBudgetStatus> _exceededCategoryBudgets = const [];
+  List<Subscription> _dueTodayPayments = const [];
+  List<Subscription> _reviewDueSubs = const [];
   StreamSubscription<AssistantExecutionResult>? _assistantSub;
 
   @override
@@ -116,6 +124,38 @@ class _DashboardScreenState extends State<DashboardScreen> {
         await AppDatabase.instance.getMonthlyTotalByCurrency();
     final total =
         await AppDatabase.instance.getMonthlyTotal(displayCurrency: currency);
+    final payments = await AppDatabase.instance.getAllPayments();
+    final budgets = await CategoryBudgetService.loadAll();
+    final activeSubs = subscriptions.where((s) => !s.isCancelled).toList();
+    final exceededCatBudgets = AnalyticsService.computeCategoryBudgets(
+      activeSubscriptions: activeSubs,
+      budgetsByCategory: budgets,
+      displayCurrency: currency,
+    ).where((b) => b.isExceeded).toList();
+
+    final now = DateTime.now();
+    bool sameDay(DateTime a, DateTime b) =>
+        a.year == b.year && a.month == b.month && a.day == b.day;
+    final paidTodaySubIds = {
+      for (final p in payments)
+        if (sameDay(p.paidAt, now)) p.subscriptionId,
+    };
+    final dueToday = activeSubs
+        .where(
+          (s) =>
+              s.id != null &&
+              s.daysUntilRenewal == 0 &&
+              !paidTodaySubIds.contains(s.id),
+        )
+        .toList();
+    final reviewDue = activeSubs.where((s) => s.needsUsageReview).toList();
+    final paymentMethods = subscriptions
+        .map((s) => s.paymentMethod?.trim() ?? '')
+        .where((m) => m.isNotEmpty)
+        .toSet()
+        .toList()
+      ..sort();
+
     final notificationsEnabled = prefs.getBool('notifications_enabled') ?? true;
     var notificationsDisabled = false;
     if (notificationsEnabled) {
@@ -134,6 +174,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
       _totalsByCurrency = totals;
       _monthlyTotal = total;
       _monthlyBudget = prefs.getDouble('monthly_budget') ?? 0;
+      _exceededCategoryBudgets = exceededCatBudgets;
+      _dueTodayPayments = dueToday;
+      _reviewDueSubs = reviewDue;
+      _availablePaymentMethods = paymentMethods;
+      if (_paymentMethodFilter != null &&
+          !paymentMethods.contains(_paymentMethodFilter)) {
+        _paymentMethodFilter = null;
+      }
+      if (_selectedId != null &&
+          !subscriptions.any((s) => s.id == _selectedId)) {
+        _selectedId = null;
+      }
+      _selectedId ??= subscriptions.isEmpty ? null : subscriptions.first.id;
       _notificationsDisabled = notificationsDisabled;
       _loading = false;
     });
@@ -150,10 +203,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
       final inCategory =
           _categoryFilter == null || s.category == _categoryFilter;
       if (!inCategory) return false;
+      final inCard = _paymentMethodFilter == null ||
+          (s.paymentMethod?.trim() ?? '') == _paymentMethodFilter;
+      if (!inCard) return false;
       if (query.isEmpty) return true;
       return s.name.toLowerCase().contains(query) ||
           s.category.toLowerCase().contains(query) ||
-          s.currency.toLowerCase().contains(query);
+          s.currency.toLowerCase().contains(query) ||
+          (s.paymentMethod?.toLowerCase().contains(query) ?? false) ||
+          (s.notes?.toLowerCase().contains(query) ?? false);
     }).toList();
 
     list.sort((a, b) {
@@ -297,6 +355,26 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
+  Future<void> _confirmDuePayment(Subscription s) async {
+    await AppDatabase.instance.confirmRenewalPayment(s);
+    HapticFeedback.lightImpact();
+    await _loadData();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('${s.name} yenileme ödemesi onaylandı.')),
+    );
+  }
+
+  Future<void> _confirmStillUsing(Subscription s) async {
+    await AppDatabase.instance.markSubscriptionReviewed(s.id!);
+    HapticFeedback.lightImpact();
+    await _loadData();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('${s.name} kullanım kontrolü güncellendi.')),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -327,80 +405,157 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
-          : RefreshIndicator(
-              onRefresh: _loadData,
-              child: ListView(
-                padding: const EdgeInsets.all(16),
-                children: [
-                  _buildTotalCard(),
-                  if (_isOverBudget) ...[
-                    const SizedBox(height: 12),
-                    _buildBudgetWarning(),
-                  ],
-                  if (_notificationsDisabled) ...[
-                    const SizedBox(height: 12),
-                    _buildPermissionBanner(),
-                  ],
-                  const SizedBox(height: 20),
-                  _buildSearchField(),
-                  const SizedBox(height: 12),
-                  _buildFilterChips(),
-                  const SizedBox(height: 12),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          : LayoutBuilder(
+              builder: (context, constraints) {
+                final isTablet = constraints.maxWidth >= 720;
+                final listPane = RefreshIndicator(
+                  onRefresh: _loadData,
+                  child: ListView(
+                    padding: const EdgeInsets.all(16),
                     children: [
-                      Text(
-                        'Abonelikler',
-                        style: Theme.of(context).textTheme.titleLarge,
-                      ),
+                      _buildTotalCard(),
+                      if (_isOverBudget) ...[
+                        const SizedBox(height: 12),
+                        _buildBudgetWarning(),
+                      ],
+                      if (_exceededCategoryBudgets.isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        _buildCategoryBudgetWarning(),
+                      ],
+                      if (_dueTodayPayments.isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        _buildDueTodayBanner(),
+                      ],
+                      if (_reviewDueSubs.isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        _buildUsageReviewBanner(),
+                      ],
+                      if (_notificationsDisabled) ...[
+                        const SizedBox(height: 12),
+                        _buildPermissionBanner(),
+                      ],
+                      const SizedBox(height: 20),
+                      _buildSearchField(),
+                      const SizedBox(height: 12),
+                      _buildFilterChips(),
+                      if (_availablePaymentMethods.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        _buildPaymentMethodChips(),
+                      ],
+                      const SizedBox(height: 12),
                       Row(
-                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          if (_categoryFilter != null)
-                            TextButton(
-                              onPressed: () {
-                                setState(() => _categoryFilter = null);
-                              },
-                              child: const Text('Filtreyi Kaldır'),
+                          Expanded(
+                            child: Text(
+                              'Abonelikler',
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.titleLarge,
                             ),
-                          IconButton(
-                            tooltip: 'Banka Ekstresinden İçe Aktar',
-                            icon: const Icon(Icons.upload_file_outlined),
-                            onPressed: _openBankImport,
                           ),
-                          PopupMenuButton<_SortOrder>(
-                            tooltip: 'Sırala',
-                            initialValue: _sortOrder,
-                            icon: const Icon(Icons.sort),
-                            onSelected: (value) {
-                              setState(() => _sortOrder = value);
-                            },
-                            itemBuilder: (context) => const [
-                              PopupMenuItem(
-                                value: _SortOrder.renewal,
-                                child: Text('Yaklaşan yenileme'),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (_categoryFilter != null ||
+                                  _paymentMethodFilter != null)
+                                TextButton(
+                                  onPressed: () {
+                                    setState(() {
+                                      _categoryFilter = null;
+                                      _paymentMethodFilter = null;
+                                    });
+                                  },
+                                  child: const Text('Filtreyi Kaldır'),
+                                ),
+                              IconButton(
+                                tooltip: 'Banka Ekstresinden İçe Aktar',
+                                icon: const Icon(Icons.upload_file_outlined),
+                                onPressed: _openBankImport,
                               ),
-                              PopupMenuItem(
-                                value: _SortOrder.priceDesc,
-                                child: Text('En yüksek fiyat'),
-                              ),
-                              PopupMenuItem(
-                                value: _SortOrder.nameAsc,
-                                child: Text('İsme göre (A-Z)'),
+                              PopupMenuButton<_SortOrder>(
+                                tooltip: 'Sırala',
+                                initialValue: _sortOrder,
+                                icon: const Icon(Icons.sort),
+                                onSelected: (value) {
+                                  setState(() => _sortOrder = value);
+                                },
+                                itemBuilder: (context) => const [
+                                  PopupMenuItem(
+                                    value: _SortOrder.renewal,
+                                    child: Text('Yaklaşan yenileme'),
+                                  ),
+                                  PopupMenuItem(
+                                    value: _SortOrder.priceDesc,
+                                    child: Text('En yüksek fiyat'),
+                                  ),
+                                  PopupMenuItem(
+                                    value: _SortOrder.nameAsc,
+                                    child: Text('İsme göre (A-Z)'),
+                                  ),
+                                ],
                               ),
                             ],
                           ),
                         ],
                       ),
+                      const SizedBox(height: 8),
+                      if (_filtered.isEmpty)
+                        _buildEmptyState()
+                      else
+                        ..._filtered.map(
+                          (s) => _buildSubscriptionTile(s, isTablet: isTablet),
+                        ),
+                      const SizedBox(height: 72),
                     ],
                   ),
-                  const SizedBox(height: 8),
-                  if (_filtered.isEmpty)
-                    _buildEmptyState()
-                  else
-                    ..._filtered.map(_buildSubscriptionTile),
-                ],
-              ),
+                );
+
+                if (!isTablet) return listPane;
+
+                final filtered = _filtered;
+                Subscription? selected;
+                if (_selectedId != null) {
+                  for (final s in filtered) {
+                    if (s.id == _selectedId) {
+                      selected = s;
+                      break;
+                    }
+                  }
+                }
+                selected ??= filtered.isEmpty ? null : filtered.first;
+
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(width: 400, child: listPane),
+                    const VerticalDivider(width: 1),
+                    Expanded(
+                      child: selected == null
+                          ? Center(
+                              child: Padding(
+                                padding: const EdgeInsets.all(24),
+                                child: Text(
+                                  'Detaylarını incelemek için soldan bir abonelik seçin.',
+                                  style: TextStyle(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                            )
+                          : KeyedSubtree(
+                              key: ValueKey('detail_${selected.id}'),
+                              child: SubscriptionDetailScreen(
+                                subscription: selected,
+                                embedded: true,
+                                onDataChanged: _loadData,
+                              ),
+                            ),
+                    ),
+                  ],
+                );
+              },
             ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _openAddScreen,
@@ -595,13 +750,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
               'Aylık bütçe',
               style: TextStyle(color: Colors.white70, fontSize: 13),
             ),
-            Text(
-              '$symbol${_amountFormat.format(_monthlyTotal)} / '
-              '$symbol${_amountFormat.format(_monthlyBudget)} $_displayCurrency',
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                '$symbol${_amountFormat.format(_monthlyTotal)} / '
+                '$symbol${_amountFormat.format(_monthlyBudget)} $_displayCurrency',
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.end,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ],
@@ -658,11 +818,155 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  Widget _buildSubscriptionTile(Subscription s) {
+  Widget _buildCategoryBudgetWarning() {
+    final first = _exceededCategoryBudgets.first;
+    final cat = CategoryCatalog.byKey(first.categoryKey);
+    final symbol = CurrencyConverter.symbols[_displayCurrency] ?? '';
+    final over = first.spentDisplay - first.limitDisplay;
+    final more = _exceededCategoryBudgets.length - 1;
+    return Material(
+      color: Theme.of(context).colorScheme.errorContainer,
+      borderRadius: BorderRadius.circular(12),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          children: [
+            Icon(cat.icon, color: Theme.of(context).colorScheme.onErrorContainer),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                '${cat.label} bütçesi $symbol${_amountFormat.format(over)} '
+                '$_displayCurrency aşıldı${more > 0 ? ' (+$more kategori)' : ''}.',
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onErrorContainer,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 13,
+                ),
+              ),
+            ),
+            TextButton(
+              onPressed: _openInsights,
+              child: const Text('İncele'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDueTodayBanner() {
+    final s = _dueTodayPayments.first;
+    final symbol = CurrencyConverter.symbols[s.currency] ?? '';
+    return Material(
+      color: Theme.of(context).colorScheme.primaryContainer,
+      borderRadius: BorderRadius.circular(12),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          children: [
+            Icon(
+              Icons.check_circle_outline,
+              color: Theme.of(context).colorScheme.onPrimaryContainer,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                'Bugün yenileme günü: ${s.name} ($symbol${s.effectivePrice.toStringAsFixed(2)} ${s.currency}). '
+                'Ödeme gerçekleşti mi?',
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onPrimaryContainer,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+            TextButton(
+              onPressed: () => _confirmDuePayment(s),
+              child: const Text('Ödendi'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildUsageReviewBanner() {
+    final s = _reviewDueSubs.first;
+    return Material(
+      color: Theme.of(context).colorScheme.tertiaryContainer,
+      borderRadius: BorderRadius.circular(12),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          children: [
+            Icon(
+              Icons.question_answer_outlined,
+              color: Theme.of(context).colorScheme.onTertiaryContainer,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                '${s.name} aboneliğini hâlâ kullanıyor musunuz?',
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onTertiaryContainer,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+            TextButton(
+              onPressed: () => _confirmStillUsing(s),
+              child: const Text('Evet'),
+            ),
+            TextButton(
+              onPressed: () => _cancelSubscription(s),
+              child: const Text('İptal Et'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPaymentMethodChips() {
+    return SizedBox(
+      height: 36,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: FilterChip(
+              avatar: const Icon(Icons.credit_card_outlined, size: 16),
+              label: const Text('Tüm Kartlar'),
+              selected: _paymentMethodFilter == null,
+              onSelected: (_) => setState(() => _paymentMethodFilter = null),
+            ),
+          ),
+          for (final card in _availablePaymentMethods)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: FilterChip(
+                avatar: const Icon(Icons.credit_card, size: 16),
+                label: Text(card),
+                selected: _paymentMethodFilter == card,
+                onSelected: (_) => setState(() {
+                  _paymentMethodFilter =
+                      _paymentMethodFilter == card ? null : card;
+                }),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSubscriptionTile(Subscription s, {bool isTablet = false}) {
     final symbol = CurrencyConverter.symbols[s.currency] ?? '';
     final isCancelled = s.isCancelled;
     final category = CategoryCatalog.byKey(s.category);
     final isOnTrial = s.isOnTrial;
+    final selectedOnTablet = isTablet && _selectedId == s.id;
 
     final String label;
     final Color color;
@@ -686,19 +990,28 @@ class _DashboardScreenState extends State<DashboardScreen> {
       }
     }
 
+    final shareNote = s.isShared ? ' (1/${s.effectiveSplitCount})' : '';
+    final cardNote =
+        s.paymentMethod != null ? '  •  ${s.paymentMethod}' : '';
     final String subtitle;
     if (isOnTrial) {
       subtitle = 'Deneme ${DateFormat('dd.MM').format(s.trialEndDate!)} bitiyor'
-          '  •  $symbol${s.price.toStringAsFixed(2)} ${s.currency}';
+          '  •  $symbol${s.effectivePrice.toStringAsFixed(2)} ${s.currency}$shareNote$cardNote';
     } else {
       subtitle =
           '${DateFormat('dd.MM.yyyy').format(s.nextRenewalDate)}  •  '
-          '$symbol${s.price.toStringAsFixed(2)} ${s.currency}';
+          '$symbol${s.effectivePrice.toStringAsFixed(2)} ${s.currency}$shareNote$cardNote';
     }
 
     return Card(
+      color: selectedOnTablet
+          ? Theme.of(context).colorScheme.secondaryContainer
+          : null,
       child: ListTile(
-        onTap: () => _openDetail(s),
+        selected: selectedOnTablet,
+        onTap: isTablet
+            ? () => setState(() => _selectedId = s.id)
+            : () => _openDetail(s),
         leading: CircleAvatar(
           backgroundColor: category.color.withValues(alpha: 0.15),
           child: Icon(category.icon, color: category.color),

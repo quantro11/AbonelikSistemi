@@ -347,8 +347,11 @@ class BankStatementImportService {
         for (var i = 1; i < distinctDates.length; i++) {
           deltas.add(distinctDates[i].difference(distinctDates[i - 1]).inDays);
         }
+        final weeklyHits = deltas.where((d) => d >= 5 && d <= 9).length;
         final monthlyHits = deltas.where((d) => d >= 20 && d <= 40).length;
         final biMonthlyHits = deltas.where((d) => d >= 55 && d <= 65).length;
+        final quarterlyHits = deltas.where((d) => d >= 80 && d <= 102).length;
+        final semiannualHits = deltas.where((d) => d >= 170 && d <= 195).length;
         final yearlyHits = deltas.where((d) => d >= 330 && d <= 395).length;
 
         final consistentPrice = _isConsistentAmount(rows);
@@ -357,6 +360,21 @@ class BankStatementImportService {
           billingCycle = 'yearly';
           confidence = 0.82 + (consistentPrice ? 0.08 : 0) + (isKnownBrand ? 0.06 : 0);
           reason = '${rows.length} yıllık tekrar tespit edildi';
+        } else if (semiannualHits > 0 && semiannualHits >= monthlyHits) {
+          billingCycle = 'semiannual';
+          confidence = 0.80 + (consistentPrice ? 0.08 : 0) + (isKnownBrand ? 0.05 : 0);
+          reason = '${rows.length} altı aylık tekrar tespit edildi';
+        } else if (quarterlyHits > 0 && quarterlyHits >= monthlyHits) {
+          billingCycle = 'quarterly';
+          confidence = 0.79 + (consistentPrice ? 0.08 : 0) + (isKnownBrand ? 0.05 : 0);
+          reason = '${rows.length} üç aylık tekrar tespit edildi';
+        } else if (weeklyHits > 0 && weeklyHits >= monthlyHits) {
+          billingCycle = 'weekly';
+          confidence = 0.78 +
+              (rows.length >= 3 ? 0.08 : 0) +
+              (consistentPrice ? 0.07 : 0) +
+              (isKnownBrand ? 0.05 : 0);
+          reason = '${rows.length} haftalık düzenli çekim tespit edildi';
         } else if (monthlyHits > 0 || biMonthlyHits > 0) {
           billingCycle = 'monthly';
           confidence = 0.78 +

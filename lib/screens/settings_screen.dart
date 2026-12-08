@@ -7,12 +7,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../app_info.dart';
 import '../models/categories.dart';
 import '../models/subscription.dart';
+import '../services/biometric_auth_service.dart';
+import '../services/category_budget_service.dart';
 import '../services/export_service.dart';
 import '../services/notification_service.dart';
 import '../services/pin_lock_service.dart';
 import '../services/voice_assistant_service.dart';
 import '../services/widget_service.dart';
 import '../theme/theme_controller.dart';
+import '../widgets/category_budget_dialog.dart';
 import '../widgets/custom_category_dialog.dart';
 import 'bank_import_screen.dart';
 import 'pin_lock_screen.dart';
@@ -32,7 +35,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
   int _alertHour = 9;
   ThemeMode _themeMode = ThemeMode.system;
   double _monthlyBudget = 0;
+  int _categoryBudgetCount = 0;
   bool _pinEnabled = false;
+  bool _biometricSupported = false;
+  bool _biometricEnabled = false;
   bool _assistantEnabled = true;
   bool _assistantFullAccess = true;
   bool _loading = true;
@@ -47,6 +53,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
     final pinEnabled = await PinLockService.isEnabled();
+    final bioSupported = await BiometricAuthService.isSupported();
+    final bioEnabled = await BiometricAuthService.isEnabled();
+    final catBudgets = await CategoryBudgetService.loadAll();
     final assistantEnabled = await VoiceAssistantService.instance.isEnabled();
     final assistantFullAccess =
         await VoiceAssistantService.instance.isFullAccessEnabled();
@@ -58,11 +67,35 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _alertHour = prefs.getInt('alert_hour') ?? 9;
       _themeMode = ThemeController.instance.value;
       _monthlyBudget = prefs.getDouble('monthly_budget') ?? 0;
+      _categoryBudgetCount = catBudgets.length;
       _pinEnabled = pinEnabled;
+      _biometricSupported = bioSupported;
+      _biometricEnabled = bioEnabled;
       _assistantEnabled = assistantEnabled;
       _assistantFullAccess = assistantFullAccess;
       _loading = false;
     });
+  }
+
+  Future<void> _toggleBiometrics(bool enable) async {
+    if (enable) {
+      final ok = await BiometricAuthService.authenticate(
+        reason: 'Biyometrik kilit açmayı etkinleştirmek için doğrulayın',
+      );
+      if (!ok || !mounted) return;
+    }
+    await BiometricAuthService.setEnabled(enable);
+    if (!mounted) return;
+    setState(() => _biometricEnabled = enable);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          enable
+              ? 'Parmak izi / yüz tanıma kilidi etkinleştirildi.'
+              : 'Biyometrik kilit açma kapatıldı.',
+        ),
+      ),
+    );
   }
 
   Future<void> _togglePinLock(bool enable) async {
@@ -75,8 +108,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
     if (changed != true || !mounted) return;
     final enabled = await PinLockService.isEnabled();
+    final bioEnabled = await BiometricAuthService.isEnabled();
     if (!mounted) return;
-    setState(() => _pinEnabled = enabled);
+    setState(() {
+      _pinEnabled = enabled;
+      _biometricEnabled = bioEnabled;
+    });
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
@@ -145,13 +182,106 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
+  Future<String?> _askPasswordDialog({
+    required String title,
+    required String subtitle,
+    bool confirmPassword = false,
+  }) async {
+    final passController = TextEditingController();
+    final confirmController = TextEditingController();
+    final formKey = GlobalKey<FormState>();
+
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: Form(
+          key: formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                subtitle,
+                style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: passController,
+                obscureText: true,
+                autofocus: true,
+                decoration: const InputDecoration(
+                  labelText: 'Parola',
+                  border: OutlineInputBorder(),
+                ),
+                validator: (v) {
+                  if (v == null || v.length < 4) {
+                    return 'En az 4 karakterli parola girin';
+                  }
+                  return null;
+                },
+              ),
+              if (confirmPassword) ...[
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: confirmController,
+                  obscureText: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Parola (Tekrar)',
+                    border: OutlineInputBorder(),
+                  ),
+                  validator: (v) {
+                    if (v != passController.text) {
+                      return 'Parolalar eşleşmiyor';
+                    }
+                    return null;
+                  },
+                ),
+              ],
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Vazgeç'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (!formKey.currentState!.validate()) return;
+              Navigator.of(context).pop(true);
+            },
+            child: const Text('Devam Et'),
+          ),
+        ],
+      ),
+    );
+    final pass = passController.text;
+    passController.dispose();
+    confirmController.dispose();
+    if (accepted != true) return null;
+    return pass;
+  }
+
+  Future<void> _exportEncryptedBackup() async {
+    if (_exporting) return;
+    final password = await _askPasswordDialog(
+      title: 'Şifreli Yedek (.json.enc)',
+      subtitle:
+          'Yedeğiniz AES-256-GCM + PBKDF2 ile şifrelenir. Parolayı unutmayın.',
+      confirmPassword: true,
+    );
+    if (password == null || !mounted) return;
+    await _runExport(() => ExportService.exportEncryptedBackupAndShare(password));
+  }
+
   Future<void> _restoreBackup() async {
     if (_exporting) return;
     final messenger = ScaffoldMessenger.of(context);
+    String? rawContent;
     BackupData? data;
     setState(() => _exporting = true);
     try {
-      data = await ExportService.pickBackupFile();
+      rawContent = await ExportService.pickRawBackupContent();
     } catch (error) {
       messenger.showSnackBar(
         SnackBar(content: Text('Dosya okunamadı: $error')),
@@ -159,7 +289,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
     } finally {
       if (mounted) setState(() => _exporting = false);
     }
-    if (data == null || !mounted) return;
+    if (rawContent == null || !mounted) return;
+
+    try {
+      var jsonPayload = rawContent;
+      if (ExportService.isEncryptedBackupPayload(rawContent)) {
+        final password = await _askPasswordDialog(
+          title: 'Şifreli Yedeği Çöz',
+          subtitle: 'Bu .json.enc dosyasını açmak için parolanızı girin.',
+        );
+        if (password == null || !mounted) return;
+        jsonPayload = await ExportService.decryptBackupJson(
+          rawContent,
+          password,
+        );
+      }
+      data = ExportService.parseBackupJson(jsonPayload);
+    } catch (error) {
+      messenger.showSnackBar(
+        SnackBar(content: Text('Yedek çözülemedi: $error')),
+      );
+      return;
+    }
+    if (!mounted) return;
 
     final choice = await showDialog<String>(
       context: context,
@@ -442,14 +594,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
         SizedBox(height: 12),
         Text(
           'Özellikler:\n'
-          '• Tek dokunuşla popüler servis şablonları\n'
-          '• 4 haneli yerel PIN uygulama kilidi (SHA-256)\n'
-          '• Abonelik bazlı (1/3/7 gün) yenileme ve deneme hatırlatmaları\n'
-          '• Zam analizi ve 12 aylık ödeme projeksiyonu\n'
-          '• Aylık bütçe uyarısı ve ilerleme çubuğu\n'
-          '• Yenileme takvimi ve Android ana ekran widget\'ı\n'
-          '• Siri (App Intents) ve Google Asistan (App Actions) tam yetkili sesli komutlar\n'
-          '• JSON v2 yedekleme, CSV ve takvim (.ics) aktarımı',
+          '• Tek dokunuşla şablonlar, fatura/SMS ayrıştırıcı ve banka CSV eşleştirici\n'
+          '• Esnek döngüler (haftalık/aylık/3-6 aylık/özel), ortak paylaşım ve kart filtresi\n'
+          '• 4 haneli PIN ve parmak izi / yüz tanıma kilidi\n'
+          '• Abonelik bazlı hatırlatma, deneme süresi ve kullanım kontrolü\n'
+          '• Zam analizi, 12 aylık projeksiyon ve kategori bazlı bütçeler\n'
+          '• Yenileme takvimi, tablet çift panel görünüm ve Android widget\n'
+          '• Siri & Google Asistan tam yetkili sesli komutlar\n'
+          '• Şifreli (.json.enc) / JSON v2 yedekleme, CSV ve takvim (.ics)',
         ),
       ],
     );
@@ -747,6 +899,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           trailing: const Icon(Icons.chevron_right),
                           onTap: _changePin,
                         ),
+                        if (_biometricSupported) ...[
+                          const Divider(height: 1),
+                          SwitchListTile(
+                            secondary: const Icon(Icons.fingerprint),
+                            title: const Text('Parmak izi / Yüz tanıma'),
+                            subtitle: const Text(
+                              'PIN kilidini biyometrik doğrulamayla hızlı açın',
+                            ),
+                            value: _biometricEnabled,
+                            onChanged: _toggleBiometrics,
+                          ),
+                        ],
                       ],
                     ],
                   ),
@@ -817,17 +981,39 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 const SizedBox(height: 8),
                 Card(
-                  child: ListTile(
-                    leading: const Icon(Icons.savings_outlined),
-                    title: const Text('Aylık bütçe'),
-                    subtitle: Text(
-                      _monthlyBudget > 0
-                          ? '${CurrencyConverter.symbols[_currency] ?? ''}'
-                              '${_monthlyBudget.toStringAsFixed(0)} $_currency'
-                          : 'Bütçe tanımlanmadı',
-                    ),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: _setBudget,
+                  child: Column(
+                    children: [
+                      ListTile(
+                        leading: const Icon(Icons.savings_outlined),
+                        title: const Text('Aylık bütçe'),
+                        subtitle: Text(
+                          _monthlyBudget > 0
+                              ? '${CurrencyConverter.symbols[_currency] ?? ''}'
+                                  '${_monthlyBudget.toStringAsFixed(0)} $_currency'
+                              : 'Bütçe tanımlanmadı',
+                        ),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: _setBudget,
+                      ),
+                      const Divider(height: 1),
+                      ListTile(
+                        leading: const Icon(Icons.category_outlined),
+                        title: const Text('Kategori bazlı bütçeler'),
+                        subtitle: Text(
+                          _categoryBudgetCount > 0
+                              ? '$_categoryBudgetCount kategori için aylık limit aktif'
+                              : 'Kategori başına limit belirleyin',
+                        ),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () async {
+                          final changed = await showCategoryBudgetDialog(
+                            context,
+                            displayCurrency: _currency,
+                          );
+                          if (changed) await _load();
+                        },
+                      ),
+                    ],
                   ),
                 ),
                 const SizedBox(height: 28),
@@ -858,9 +1044,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                       const Divider(height: 1),
                       ListTile(
+                        leading: const Icon(Icons.enhanced_encryption_outlined),
+                        title: const Text('Şifreli yedek (.json.enc)'),
+                        subtitle: const Text(
+                          'AES-256-GCM + parola korumalı tam yedek',
+                        ),
+                        trailing: _exporting
+                            ? const _MiniLoader()
+                            : const Icon(Icons.chevron_right),
+                        onTap: _exportEncryptedBackup,
+                      ),
+                      const Divider(height: 1),
+                      ListTile(
                         leading: const Icon(Icons.restore_outlined),
                         title: const Text('Yedeği geri yükle'),
-                        subtitle: const Text('JSON dosyasından içe aktarın'),
+                        subtitle: const Text(
+                          'JSON veya şifreli (.json.enc) dosyadan içe aktarın',
+                        ),
                         trailing: _exporting
                             ? const _MiniLoader()
                             : const Icon(Icons.chevron_right),

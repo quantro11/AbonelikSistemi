@@ -5,6 +5,9 @@
     <!-- Cihaz yeniden başlatıldığında zamanlanmış hatırlatmaların korunması -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
 
+    <!-- Parmak izi / yüz tanıma kilit açma izni -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
+
     <!-- Android 11+ paket görünürlüğü: Google Ses Tanıma ve TTS servisleri -->
     <queries>
         <intent>

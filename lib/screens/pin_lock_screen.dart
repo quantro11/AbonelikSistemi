@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../services/biometric_auth_service.dart';
 import '../services/pin_lock_service.dart';
 
 /// PIN ekranının çalışma modu.
@@ -39,6 +40,7 @@ class _PinLockScreenState extends State<PinLockScreen> {
   int _lockoutSeconds = 0;
   Timer? _lockoutTimer;
   bool _busy = false;
+  bool _biometricAvailable = false;
 
   @override
   void initState() {
@@ -46,6 +48,26 @@ class _PinLockScreenState extends State<PinLockScreen> {
     if (widget.mode != PinLockMode.setup) {
       _checkLockout();
     }
+    if (widget.mode == PinLockMode.unlock) {
+      _initBiometrics();
+    }
+  }
+
+  Future<void> _initBiometrics() async {
+    final ready = await BiometricAuthService.isEnabledAndAvailable();
+    if (!mounted) return;
+    setState(() => _biometricAvailable = ready);
+    if (ready) {
+      await _triggerBiometricUnlock();
+    }
+  }
+
+  Future<void> _triggerBiometricUnlock() async {
+    if (_busy || _lockoutSeconds > 0 || !_biometricAvailable) return;
+    final ok = await BiometricAuthService.authenticate();
+    if (!mounted || !ok) return;
+    HapticFeedback.lightImpact();
+    widget.onUnlocked?.call();
   }
 
   @override
@@ -282,6 +304,14 @@ class _PinLockScreenState extends State<PinLockScreen> {
                   ),
                   const SizedBox(height: 24),
                   _buildKeypad(colorScheme),
+                  if (_biometricAvailable && widget.mode == PinLockMode.unlock) ...[
+                    const SizedBox(height: 16),
+                    TextButton.icon(
+                      onPressed: _lockoutSeconds > 0 ? null : _triggerBiometricUnlock,
+                      icon: const Icon(Icons.fingerprint),
+                      label: const Text('Parmak İzi / Yüz Tanıma ile Aç'),
+                    ),
+                  ],
                 ],
               ),
             ),

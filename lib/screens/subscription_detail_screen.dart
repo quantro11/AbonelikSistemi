@@ -14,8 +14,15 @@ import 'add_subscription_screen.dart';
 /// Abonelik detayı: bilgiler, işlemler (düzenle/iptal/sil) ve ödeme geçmişi.
 class SubscriptionDetailScreen extends StatefulWidget {
   final Subscription subscription;
+  final bool embedded;
+  final VoidCallback? onDataChanged;
 
-  const SubscriptionDetailScreen({super.key, required this.subscription});
+  const SubscriptionDetailScreen({
+    super.key,
+    required this.subscription,
+    this.embedded = false,
+    this.onDataChanged,
+  });
 
   @override
   State<SubscriptionDetailScreen> createState() =>
@@ -35,6 +42,16 @@ class _SubscriptionDetailScreenState extends State<SubscriptionDetailScreen> {
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant SubscriptionDetailScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.subscription.id != widget.subscription.id ||
+        oldWidget.subscription.price != widget.subscription.price ||
+        oldWidget.subscription.status != widget.subscription.status) {
+      _load();
+    }
   }
 
   Future<void> _load() async {
@@ -102,6 +119,31 @@ class _SubscriptionDetailScreenState extends State<SubscriptionDetailScreen> {
       ),
     );
     await _load();
+    widget.onDataChanged?.call();
+  }
+
+  Future<void> _confirmPaymentNow() async {
+    final s = _subscription!;
+    await AppDatabase.instance.confirmRenewalPayment(s);
+    HapticFeedback.lightImpact();
+    await _load();
+    widget.onDataChanged?.call();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('${s.name} ödemesi onaylandı ve kaydedildi.')),
+    );
+  }
+
+  Future<void> _markReviewedNow() async {
+    final s = _subscription!;
+    await AppDatabase.instance.markSubscriptionReviewed(s.id!);
+    HapticFeedback.lightImpact();
+    await _load();
+    widget.onDataChanged?.call();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('${s.name} kullanım kontrolü güncellendi.')),
+    );
   }
 
   Future<void> _cancelOrReactivate() async {
@@ -120,6 +162,7 @@ class _SubscriptionDetailScreenState extends State<SubscriptionDetailScreen> {
     }
     HapticFeedback.mediumImpact();
     await _load();
+    widget.onDataChanged?.call();
   }
 
   Future<void> _delete() async {
@@ -132,7 +175,8 @@ class _SubscriptionDetailScreenState extends State<SubscriptionDetailScreen> {
     if (!ok) return;
     await AppDatabase.instance.deleteSubscription(s.id!);
     HapticFeedback.mediumImpact();
-    if (!mounted) return;
+    widget.onDataChanged?.call();
+    if (!mounted || widget.embedded) return;
     Navigator.of(context).pop(true);
   }
 
@@ -263,7 +307,10 @@ class _SubscriptionDetailScreenState extends State<SubscriptionDetailScreen> {
     amountController.dispose();
     noteController.dispose();
 
-    if (saved == true) await _load();
+    if (saved == true) {
+      await _load();
+      widget.onDataChanged?.call();
+    }
   }
 
   Future<void> _removePayment(Payment payment) async {
@@ -278,33 +325,37 @@ class _SubscriptionDetailScreenState extends State<SubscriptionDetailScreen> {
     await AppDatabase.instance.deletePayment(payment.id!);
     HapticFeedback.mediumImpact();
     await _load();
+    widget.onDataChanged?.call();
   }
 
   @override
   Widget build(BuildContext context) {
     final s = _subscription;
+    final body = _loading || s == null
+        ? const Center(child: CircularProgressIndicator())
+        : RefreshIndicator(
+            onRefresh: _load,
+            child: ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                _buildHeader(s),
+                const SizedBox(height: 20),
+                _buildInfoCard(s),
+                const SizedBox(height: 20),
+                _buildActions(s),
+                const SizedBox(height: 24),
+                _buildPriceHistory(s),
+                const SizedBox(height: 24),
+                _buildPayments(s),
+                const SizedBox(height: 32),
+              ],
+            ),
+          );
+
+    if (widget.embedded) return body;
     return Scaffold(
       appBar: AppBar(title: Text(s?.name ?? 'Abonelik')),
-      body: _loading || s == null
-          ? const Center(child: CircularProgressIndicator())
-          : RefreshIndicator(
-              onRefresh: _load,
-              child: ListView(
-                padding: const EdgeInsets.all(16),
-                children: [
-                  _buildHeader(s),
-                  const SizedBox(height: 20),
-                  _buildInfoCard(s),
-                  const SizedBox(height: 20),
-                  _buildActions(s),
-                  const SizedBox(height: 24),
-                  _buildPriceHistory(s),
-                  const SizedBox(height: 24),
-                  _buildPayments(s),
-                  const SizedBox(height: 32),
-                ],
-              ),
-            ),
+      body: body,
     );
   }
 
@@ -343,11 +394,13 @@ class _SubscriptionDetailScreenState extends State<SubscriptionDetailScreen> {
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             Text(
-              '$symbol${s.price.toStringAsFixed(2)} ${s.currency}',
+              '$symbol${s.effectivePrice.toStringAsFixed(2)} ${s.currency}',
               style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
             ),
             Text(
-              s.billingCycle == 'yearly' ? 'yıllık' : 'aylık',
+              s.isShared
+                  ? '${s.cycleLabel.toLowerCase()} • 1/${s.effectiveSplitCount} pay (Top: $symbol${s.price.toStringAsFixed(2)})'
+                  : s.cycleLabel.toLowerCase(),
               style: TextStyle(
                 fontSize: 12,
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -361,6 +414,7 @@ class _SubscriptionDetailScreenState extends State<SubscriptionDetailScreen> {
 
   Widget _buildInfoCard(Subscription s) {
     final colorScheme = Theme.of(context).colorScheme;
+    final symbol = CurrencyConverter.symbols[s.currency] ?? '';
     final days = s.daysUntilRenewal;
     final renewalLabel = s.isCancelled
         ? 'İptal edildi'
@@ -384,8 +438,14 @@ class _SubscriptionDetailScreenState extends State<SubscriptionDetailScreen> {
             ),
             _infoRow('Başlangıç tarihi',
                 DateFormat('dd.MM.yyyy').format(s.startDate)),
-            _infoRow('Fatura döngüsü',
-                s.billingCycle == 'yearly' ? 'Yıllık' : 'Aylık'),
+            _infoRow('Fatura döngüsü', s.cycleLabel),
+            if (s.isShared)
+              _infoRow(
+                'Ortak paylaşım',
+                '${s.effectiveSplitCount} kişi (Toplam $symbol${s.price.toStringAsFixed(2)} • Pay: $symbol${s.effectivePrice.toStringAsFixed(2)})',
+              ),
+            if (s.paymentMethod != null)
+              _infoRow('Kart / ödeme yöntemi', s.paymentMethod!),
             if (s.trialEndDate != null)
               _infoRow(
                 'Deneme bitişi',
@@ -398,6 +458,11 @@ class _SubscriptionDetailScreenState extends State<SubscriptionDetailScreen> {
               'Hatırlatma',
               '${s.reminderDays} gün önce',
             ),
+            if (s.reviewIntervalDays != null)
+              _infoRow(
+                'Kullanım kontrolü',
+                'Her ${s.reviewIntervalDays} günde',
+              ),
             _infoRow(
               'Durum',
               s.isCancelled ? 'İptal edildi' : 'Aktif',
@@ -405,6 +470,47 @@ class _SubscriptionDetailScreenState extends State<SubscriptionDetailScreen> {
                   ? colorScheme.error
                   : colorScheme.primary,
             ),
+            if (s.notes != null) ...[
+              const Divider(height: 16),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  s.notes!,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ],
+            if (s.cancelUrl != null) ...[
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'İptal adresi: ${s.cancelUrl!}',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: colorScheme.primary,
+                      ),
+                    ),
+                  ),
+                  TextButton.icon(
+                    onPressed: () async {
+                      await Clipboard.setData(ClipboardData(text: s.cancelUrl!));
+                      if (!mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('İptal linki kopyalandı.')),
+                      );
+                    },
+                    icon: const Icon(Icons.copy, size: 16),
+                    label: const Text('Kopyala'),
+                  ),
+                ],
+              ),
+            ],
           ],
         ),
       ),
@@ -436,34 +542,57 @@ class _SubscriptionDetailScreenState extends State<SubscriptionDetailScreen> {
   }
 
   Widget _buildActions(Subscription s) {
-    return Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(
-          child: FilledButton.tonalIcon(
-            onPressed: _edit,
-            icon: const Icon(Icons.edit_outlined),
-            label: const Text('Düzenle'),
+        if (!s.isCancelled)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: FilledButton.icon(
+              onPressed: _confirmPaymentNow,
+              icon: const Icon(Icons.check_circle_outline),
+              label: const Text('Ödemeyi Onayla (Tek Dokunuş)'),
+            ),
           ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: s.isCancelled
-              ? FilledButton.tonalIcon(
-                  onPressed: _cancelOrReactivate,
-                  icon: const Icon(Icons.refresh),
-                  label: const Text('Geri Al'),
-                )
-              : OutlinedButton.icon(
-                  onPressed: _cancelOrReactivate,
-                  icon: const Icon(Icons.cancel_outlined),
-                  label: const Text('İptal Et'),
-                ),
-        ),
-        const SizedBox(width: 8),
-        IconButton(
-          tooltip: 'Sil',
-          onPressed: _delete,
-          icon: const Icon(Icons.delete_outline),
+        if (s.needsUsageReview)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: OutlinedButton.icon(
+              onPressed: _markReviewedNow,
+              icon: const Icon(Icons.verified_user_outlined),
+              label: const Text('Hâlâ Kullanıyorum (Kontrolü Onayla)'),
+            ),
+          ),
+        Row(
+          children: [
+            Expanded(
+              child: FilledButton.tonalIcon(
+                onPressed: _edit,
+                icon: const Icon(Icons.edit_outlined),
+                label: const Text('Düzenle'),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: s.isCancelled
+                  ? FilledButton.tonalIcon(
+                      onPressed: _cancelOrReactivate,
+                      icon: const Icon(Icons.refresh),
+                      label: const Text('Geri Al'),
+                    )
+                  : OutlinedButton.icon(
+                      onPressed: _cancelOrReactivate,
+                      icon: const Icon(Icons.cancel_outlined),
+                      label: const Text('İptal Et'),
+                    ),
+            ),
+            const SizedBox(width: 8),
+            IconButton(
+              tooltip: 'Sil',
+              onPressed: _delete,
+              icon: const Icon(Icons.delete_outline),
+            ),
+          ],
         ),
       ],
     );
@@ -571,11 +700,14 @@ class _SubscriptionDetailScreenState extends State<SubscriptionDetailScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
-                  'Ödeme Geçmişi',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
+                const Expanded(
+                  child: Text(
+                    'Ödeme Geçmişi',
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
                 TextButton.icon(

@@ -12,16 +12,16 @@ import android.os.Build
 import android.os.Bundle
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
-import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.util.Locale
 
 /**
  * Ana Android Activity + Google Assistant (App Actions, Dinamik Kısayollar,
- * Sesli Arama / Komut Intent'leri) ve yerel Türkçe Ses Tanıma / TTS köprüsü.
+ * Sesli Arama / Komut Intent'leri), Biyometrik kilit desteği ve yerel Türkçe Ses Tanıma / TTS köprüsü.
  */
-class MainActivity : FlutterActivity(), TextToSpeech.OnInitListener {
+class MainActivity : FlutterFragmentActivity(), TextToSpeech.OnInitListener {
 
     companion object {
         private const val CHANNEL = "com.quantro.subscription_manager/assistant"

@@ -7,11 +7,13 @@ import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../database/app_database.dart';
+import '../models/categories.dart';
 import '../models/payment.dart';
 import '../models/subscription.dart';
 import '../theme/theme_controller.dart';
 import 'analytics_service.dart';
 import 'assistant_command_parser.dart';
+import 'category_budget_service.dart';
 import 'export_service.dart';
 import 'notification_service.dart';
 import 'pin_lock_service.dart';
@@ -785,10 +787,12 @@ class VoiceAssistantService {
           category: resolvedCategory,
           trialEndDate: trialEnd,
           reminderDays: cmd.reminderDays ?? Subscription.defaultReminderDays,
+          splitCount: cmd.splitCount ?? 1,
         );
         final id = await db.insertSubscription(newSub);
         final sym = CurrencyConverter.symbols[resolvedCurrency] ?? '';
-        final cycleLabel = resolvedCycle == 'yearly' ? 'yıllık' : 'aylık';
+        final cycleLabel =
+            Subscription.cycleLabelFor(resolvedCycle).toLowerCase();
         return AssistantExecutionResult(
           success: true,
           action: cmd.action,
@@ -816,25 +820,20 @@ class VoiceAssistantService {
                 : '"${cmd.targetName}" adında bir abonelik bulunamadı.',
           );
         }
-        final updated = Subscription(
-          id: match.id,
+        final updated = match.copyWith(
           name: (cmd.newName != null && cmd.newName!.isNotEmpty)
               ? cmd.newName!
               : match.name,
           price: (cmd.price != null && cmd.price! > 0) ? cmd.price! : match.price,
           currency: cmd.currency ?? match.currency,
           billingCycle: cmd.billingCycle ?? match.billingCycle,
-          startDate: match.startDate,
-          lastNotifiedDate: match.lastNotifiedDate,
-          status: match.status,
           category: cmd.category ?? match.category,
-          trialEndDate: match.trialEndDate,
           reminderDays: cmd.reminderDays ?? match.reminderDays,
+          splitCount: cmd.splitCount ?? match.splitCount,
         );
         await db.updateSubscription(updated);
         final sym = CurrencyConverter.symbols[updated.currency] ?? '';
-        final cycleLabel =
-            updated.billingCycle == 'yearly' ? 'yıllık' : 'aylık';
+        final cycleLabel = updated.cycleLabel.toLowerCase();
         return AssistantExecutionResult(
           success: true,
           action: cmd.action,
@@ -1108,7 +1107,7 @@ class VoiceAssistantService {
           );
         }
         final sym = CurrencyConverter.symbols[match.currency] ?? '';
-        final cycleLabel = match.billingCycle == 'yearly' ? 'yıllık' : 'aylık';
+        final cycleLabel = match.cycleLabel.toLowerCase();
         final dateStr = DateFormat('dd.MM.yyyy').format(match.nextRenewalDate);
         final statusText = match.isCancelled
             ? 'Şu anda iptal edilmiş durumda.'
@@ -1159,6 +1158,28 @@ class VoiceAssistantService {
 
       case AssistantActionType.setBudget:
         final amount = cmd.price ?? 0;
+        final targetCategory = cmd.category;
+        if (targetCategory != null) {
+          await CategoryBudgetService.setLimit(
+            targetCategory,
+            amount < 0 ? 0 : amount,
+          );
+          final catLabel = CategoryCatalog.byKey(targetCategory).label;
+          final curr = cmd.currency ?? displayCurrency;
+          final sym = CurrencyConverter.symbols[curr] ?? '';
+          return AssistantExecutionResult(
+            success: true,
+            action: cmd.action,
+            title: 'Kategori Bütçesi Güncellendi',
+            spokenResponse: amount <= 0
+                ? '$catLabel kategorisi bütçe sınırı kaldırıldı.'
+                : '$catLabel kategorisi aylık bütçesi $sym${fmt.format(amount)} $curr olarak ayarlandı.',
+            source: source,
+            dataChanged: true,
+            bypassedPin: bypassedPin,
+            executedAt: DateTime.now(),
+          );
+        }
         await prefs.setDouble('monthly_budget', amount < 0 ? 0 : amount);
         if (cmd.currency != null) {
           await prefs.setString('display_currency', cmd.currency!);

@@ -32,6 +32,7 @@ class ScheduledAlert {
 class NotificationService {
   static const int renewalNotificationBaseId = 10000;
   static const int trialNotificationBaseId = 20000;
+  static const int usageReviewNotificationBaseId = 30000;
   static const int _maxScheduledNotifications = 60;
 
   static final FlutterLocalNotificationsPlugin _notifications =
@@ -120,12 +121,23 @@ class NotificationService {
         ?.requestNotificationsPermission();
   }
 
+  /// Testlerde platform kanalı olmadan izin durumunu taklit etmek için kanca.
+  static Future<bool> Function()? overrideNotificationsPermissionGranted;
+
   /// Bildirim izni verilmiş mi? (Android'de denetler)
   static Future<bool> notificationsPermissionGranted() async {
-    final enabled = await _notifications
+    if (overrideNotificationsPermissionGranted != null) {
+      return overrideNotificationsPermissionGranted!();
+    }
+    final future = _notifications
         .resolvePlatformSpecificImplementation<
             AndroidFlutterLocalNotificationsPlugin>()
         ?.areNotificationsEnabled();
+    if (future == null) return true;
+    final enabled = await future.timeout(
+      const Duration(seconds: 2),
+      onTimeout: () => true,
+    );
     return enabled ?? true;
   }
 
@@ -177,11 +189,14 @@ class NotificationService {
             : daysLeft == 1
                 ? 'yarın'
                 : '$daysLeft gün sonra';
+        final shareNote = s.isShared
+            ? ' [Payınız 1/${s.effectiveSplitCount}]'
+            : '';
         alerts.add(ScheduledAlert(
           id: renewalNotificationBaseId + subId,
           title: 'Yenileme Uyarısı',
           body: 'Dikkat: ${s.name} yenilemesine $when kaldı! '
-              '($symbol${s.price.toStringAsFixed(2)} ${s.currency})',
+              '($symbol${s.effectivePrice.toStringAsFixed(2)} ${s.currency}$shareNote)',
           scheduledLocalTime: fireAt,
           payload: 'renewal:$subId',
         ));
@@ -231,6 +246,38 @@ class NotificationService {
             ));
           }
         }
+      }
+
+      // 3) Kullanım & iptal kontrol hatırlatıcısı.
+      final reviewInterval = s.reviewIntervalDays;
+      if (reviewInterval != null && reviewInterval > 0) {
+        final anchor = s.lastReviewedAt ?? s.startDate;
+        final targetDay = DateTime(
+          anchor.year,
+          anchor.month,
+          anchor.day + reviewInterval,
+        );
+        var reviewFire = DateTime(
+          targetDay.year,
+          targetDay.month,
+          targetDay.day,
+          alertHour,
+        );
+        if (!reviewFire.isAfter(current)) {
+          final todayFire =
+              DateTime(today.year, today.month, today.day, alertHour);
+          reviewFire = todayFire.isAfter(current)
+              ? todayFire
+              : todayFire.add(const Duration(days: 1));
+        }
+        alerts.add(ScheduledAlert(
+          id: usageReviewNotificationBaseId + subId,
+          title: 'Kullanım Kontrolü',
+          body: '${s.name} aboneliğini hâlâ kullanıyor musunuz? '
+              '($symbol${s.effectivePrice.toStringAsFixed(2)} ${s.currency})',
+          scheduledLocalTime: reviewFire,
+          payload: 'review:$subId',
+        ));
       }
     }
 

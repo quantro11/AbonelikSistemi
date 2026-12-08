@@ -61,6 +61,8 @@ class ParsedAssistantCommand {
   final int? alertHour;
   final String? exportFormat; // 'json' | 'csv' | 'ics'
   final AssistantTargetScreen? targetScreen;
+  final int? splitCount;
+  final String? paymentMethod;
 
   const ParsedAssistantCommand({
     required this.action,
@@ -80,6 +82,8 @@ class ParsedAssistantCommand {
     this.alertHour,
     this.exportFormat,
     this.targetScreen,
+    this.splitCount,
+    this.paymentMethod,
   });
 }
 
@@ -549,14 +553,16 @@ class AssistantCommandParser {
       );
     }
 
-    // 3) Ayarlar: Bütçe belirleme veya kaldırma
+    // 3) Ayarlar: Genel veya kategori bazlı bütçe belirleme / kaldırma
     if (ascii.contains('butce')) {
+      final budgetCategory = _extractCategory(norm);
       final amount = _extractPrice(norm);
       if (RegExp(r'\b(kaldir|sifirla|iptal|kapat|sil)\b').hasMatch(ascii)) {
         return ParsedAssistantCommand(
           action: AssistantActionType.setBudget,
           rawInput: rawInput,
           price: 0,
+          category: budgetCategory,
         );
       }
       if (amount != null) {
@@ -565,6 +571,7 @@ class AssistantCommandParser {
           rawInput: rawInput,
           price: amount,
           currency: _extractCurrency(norm),
+          category: budgetCategory,
         );
       }
     }
@@ -882,6 +889,7 @@ class AssistantCommandParser {
       final currency = _extractCurrency(norm);
       final cycle = _extractBillingCycle(norm);
       final category = _extractCategory(norm);
+      final splitCount = _extractSplitCount(norm);
       int? reminderDays;
       final remMatch =
           RegExp(r'hatirlatma\w*\s+(\d+)\s*gun').firstMatch(ascii) ??
@@ -915,11 +923,19 @@ class AssistantCommandParser {
           r'\bdegistir\b',
           r'\brevize\s+et\b',
           r'\byap\b',
+          r'\bhaftalık\b',
+          r'\bhaftalik\b',
+          r'\b3\s*aylık\b',
+          r'\b3\s*aylik\b',
+          r'\b6\s*aylık\b',
+          r'\b6\s*aylik\b',
           r'\baylık\b',
           r'\baylik\b',
           r'\byıllık\b',
           r'\byillik\b',
           r'\bsenelik\b',
+          r'\d+\s*ki[şs]ilik',
+          r'\d+\s*ortak',
           r'\d+\s*gün(?:\s*önce)?',
           r'\d+\s*gun(?:\s*once)?',
         ],
@@ -936,6 +952,7 @@ class AssistantCommandParser {
           billingCycle: cycle,
           category: category,
           reminderDays: reminderDays,
+          splitCount: splitCount,
         );
       }
     }
@@ -971,7 +988,9 @@ class AssistantCommandParser {
         reminderDays = int.tryParse(remMatch.group(1)!);
       }
 
-      // Deneme/hatırlatma sayılarını temizledikten sonra fiyatı çek
+      final splitCount = _extractSplitCount(norm);
+
+      // Deneme/hatırlatma/ortak paylaşım sayılarını temizledikten sonra fiyatı çek
       final normWithoutDays = norm
           .replaceAll(
             RegExp(r'\d+\s*g[üu]n\s*deneme(?:li|\s*s[üu]reli)?'),
@@ -980,11 +999,19 @@ class AssistantCommandParser {
           .replaceAll(
             RegExp(r'\d+\s*g[üu]n\s*[öo]nce\s*(?:hat[ıi]rlat\w*|uyar\w*)'),
             ' ',
+          )
+          .replaceAll(
+            RegExp(r'\b\d+\s*(?:ki[şs]ilik|ortak|ki[şs]i)\b'),
+            ' ',
+          )
+          .replaceAll(
+            RegExp(r'\b(?:3|6|üç|altı|alti)\s*ayl[ıi]k\b'),
+            ' ',
           );
 
       final price = _extractPrice(normWithoutDays);
       final currency = _extractCurrency(normWithoutDays);
-      final cycle = _extractBillingCycle(normWithoutDays);
+      final cycle = _extractBillingCycle(norm);
       final category = _extractCategory(normWithoutDays);
 
       final target = _extractTargetName(
@@ -1002,11 +1029,18 @@ class AssistantCommandParser {
           r'\babone\s+oldum\b',
           r'\badd\b',
           r'\bcreate\b',
+          r'\bhaftalık\b',
+          r'\bhaftalik\b',
+          r'\bçeyrek\b',
+          r'\bceyrek\b',
           r'\baylık\b',
           r'\baylik\b',
           r'\byıllık\b',
           r'\byillik\b',
           r'\bsenelik\b',
+          r'\bweekly\b',
+          r'\bquarterly\b',
+          r'\bsemiannual\b',
           r'\bmonthly\b',
           r'\byearly\b',
           r'\bvideo\b',
@@ -1031,6 +1065,7 @@ class AssistantCommandParser {
         category: category,
         reminderDays: reminderDays,
         trialDays: trialDays,
+        splitCount: splitCount,
       );
     }
 
@@ -1445,11 +1480,31 @@ class AssistantCommandParser {
     return null;
   }
 
+  static int? _extractSplitCount(String text) {
+    final ascii = foldAscii(text);
+    final match = RegExp(r'\b(\d+)\s*(?:kisilik|ortak|kisi)\b').firstMatch(ascii) ??
+        RegExp(r'\bsplit\s*(\d+)\b').firstMatch(ascii);
+    if (match == null) return null;
+    final val = int.tryParse(match.group(1)!);
+    return (val != null && val >= 2 && val <= 50) ? val : null;
+  }
+
   static String? _extractBillingCycle(String text) {
     final ascii = foldAscii(text);
     if (RegExp(r'\b(yillik|senelik|yilda\s+bir|yearly|annual)\b')
         .hasMatch(ascii)) {
       return 'yearly';
+    }
+    if (RegExp(r'\b(6\s*aylik|alti\s*aylik|semiannual)\b').hasMatch(ascii)) {
+      return 'semiannual';
+    }
+    if (RegExp(r'\b(3\s*aylik|uc\s*aylik|ceyrek\s*yillik|quarterly)\b')
+        .hasMatch(ascii)) {
+      return 'quarterly';
+    }
+    if (RegExp(r'\b(haftalik|haftada\s+bir|her\s+hafta|weekly)\b')
+        .hasMatch(ascii)) {
+      return 'weekly';
     }
     if (RegExp(r'\b(aylik|ayda\s+bir|her\s+ay|monthly)\b').hasMatch(ascii)) {
       return 'monthly';
@@ -1514,7 +1569,15 @@ class AssistantCommandParser {
     if (raw.trim().isEmpty) return null;
     final a = foldAscii(raw);
     if (a == 'yearly' || a == 'yillik' || a == 'senelik') return 'yearly';
+    if (a == 'semiannual' || a == '6 aylik' || a == 'alti aylik') {
+      return 'semiannual';
+    }
+    if (a == 'quarterly' || a == '3 aylik' || a == 'uc aylik') {
+      return 'quarterly';
+    }
+    if (a == 'weekly' || a == 'haftalik') return 'weekly';
     if (a == 'monthly' || a == 'aylik') return 'monthly';
+    if (a == 'custom') return 'custom';
     return null;
   }
 

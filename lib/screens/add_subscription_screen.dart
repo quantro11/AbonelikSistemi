@@ -33,6 +33,11 @@ class _AddSubscriptionScreenState extends State<AddSubscriptionScreen> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _priceController = TextEditingController();
+  final _customDaysController = TextEditingController(text: '30');
+  final _splitCountController = TextEditingController(text: '1');
+  final _paymentMethodController = TextEditingController();
+  final _cancelUrlController = TextEditingController();
+  final _notesController = TextEditingController();
 
   late String _currency;
   late String _billingCycle;
@@ -41,6 +46,7 @@ class _AddSubscriptionScreenState extends State<AddSubscriptionScreen> {
   late bool _hasTrial;
   late DateTime _trialEndDate;
   late int _reminderDays;
+  int? _reviewIntervalDays;
   bool _saving = false;
 
   bool get _isEditing => widget.subscription != null;
@@ -65,6 +71,7 @@ class _AddSubscriptionScreenState extends State<AddSubscriptionScreen> {
       _hasTrial = false;
       _trialEndDate = DateTime.now().add(const Duration(days: 7));
       _reminderDays = Subscription.defaultReminderDays;
+      _reviewIntervalDays = null;
       return;
     }
     _nameController.text = s.name;
@@ -72,12 +79,21 @@ class _AddSubscriptionScreenState extends State<AddSubscriptionScreen> {
     _currency = CurrencyConverter.supportedCurrencies.contains(s.currency)
         ? s.currency
         : 'TRY';
-    _billingCycle = s.billingCycle;
+    _billingCycle = Subscription.normalizeCycle(s.billingCycle);
+    _customDaysController.text =
+        (s.customCycleDays != null && s.customCycleDays! > 0)
+            ? s.customCycleDays.toString()
+            : '30';
+    _splitCountController.text = s.effectiveSplitCount.toString();
+    _paymentMethodController.text = s.paymentMethod ?? '';
+    _cancelUrlController.text = s.cancelUrl ?? '';
+    _notesController.text = s.notes ?? '';
     _startDate = s.startDate;
     _category = CategoryCatalog.byKey(s.category).key;
     _hasTrial = s.trialEndDate != null;
     _trialEndDate = s.trialEndDate ?? DateTime.now().add(const Duration(days: 7));
     _reminderDays = s.reminderDays;
+    _reviewIntervalDays = s.reviewIntervalDays;
   }
 
   Future<void> _loadPreferredCurrency() async {
@@ -95,6 +111,11 @@ class _AddSubscriptionScreenState extends State<AddSubscriptionScreen> {
   void dispose() {
     _nameController.dispose();
     _priceController.dispose();
+    _customDaysController.dispose();
+    _splitCountController.dispose();
+    _paymentMethodController.dispose();
+    _cancelUrlController.dispose();
+    _notesController.dispose();
     super.dispose();
   }
 
@@ -116,6 +137,11 @@ class _AddSubscriptionScreenState extends State<AddSubscriptionScreen> {
 
     final price =
         double.parse(_priceController.text.trim().replaceAll(',', '.'));
+    final splitCount =
+        (int.tryParse(_splitCountController.text.trim()) ?? 1).clamp(1, 50);
+    final customDays = _billingCycle == 'custom'
+        ? (int.tryParse(_customDaysController.text.trim()) ?? 30).clamp(1, 3650)
+        : null;
 
     final existing = widget.subscription;
     final subscription = Subscription(
@@ -124,6 +150,19 @@ class _AddSubscriptionScreenState extends State<AddSubscriptionScreen> {
       price: price,
       currency: _currency,
       billingCycle: _billingCycle,
+      customCycleDays: customDays,
+      splitCount: splitCount,
+      paymentMethod: _paymentMethodController.text.trim().isEmpty
+          ? null
+          : _paymentMethodController.text.trim(),
+      cancelUrl: _cancelUrlController.text.trim().isEmpty
+          ? null
+          : _cancelUrlController.text.trim(),
+      notes: _notesController.text.trim().isEmpty
+          ? null
+          : _notesController.text.trim(),
+      reviewIntervalDays: _reviewIntervalDays,
+      lastReviewedAt: existing?.lastReviewedAt,
       startDate: _startDate,
       category: _category,
       trialEndDate: _hasTrial ? _trialEndDate : null,
@@ -189,113 +228,11 @@ class _AddSubscriptionScreenState extends State<AddSubscriptionScreen> {
   }
 
   Future<void> _openReceiptPasteSheet() async {
-    final textController = TextEditingController();
-    ParsedReceiptDraft preview = const ParsedReceiptDraft();
-
     final applyDraft = await showModalBottomSheet<ParsedReceiptDraft>(
       context: context,
       isScrollControlled: true,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setModalState) => Padding(
-          padding: EdgeInsets.only(
-            left: 16,
-            right: 16,
-            top: 16,
-            bottom: MediaQuery.of(context).viewInsets.bottom + 16,
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Fatura / SMS Metninden Doldur',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    TextButton.icon(
-                      onPressed: () async {
-                        final clip =
-                            await Clipboard.getData(Clipboard.kTextPlain);
-                        final pasted = clip?.text ?? '';
-                        if (pasted.isNotEmpty) {
-                          textController.text = pasted;
-                          setModalState(() {
-                            preview = ReceiptTextParser.parse(pasted);
-                          });
-                        }
-                      },
-                      icon: const Icon(Icons.paste, size: 18),
-                      label: const Text('Panodan Al'),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: textController,
-                  maxLines: 4,
-                  decoration: const InputDecoration(
-                    hintText:
-                        'Örn: 08.12.2026 tarihinde NETFLIX.COM işyerinde 189,99 TL harcama...',
-                    border: OutlineInputBorder(),
-                  ),
-                  onChanged: (v) {
-                    setModalState(() {
-                      preview = ReceiptTextParser.parse(v);
-                    });
-                  },
-                ),
-                if (preview.hasUsableData) ...[
-                  const SizedBox(height: 12),
-                  Card(
-                    color: Theme.of(context)
-                        .colorScheme
-                        .surfaceContainerHighest,
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Algılanan Taslak (%${(preview.confidence * 100).round()} güven)',
-                            style: const TextStyle(fontWeight: FontWeight.w600),
-                          ),
-                          const SizedBox(height: 4),
-                          if (preview.name != null)
-                            Text('Servis: ${preview.name}'),
-                          if (preview.price != null)
-                            Text(
-                              'Tutar: ${preview.price!.toStringAsFixed(2)} ${preview.currency ?? _currency}',
-                            ),
-                          Text(
-                            'Döngü: ${preview.billingCycle == 'yearly' ? 'Yıllık' : 'Aylık'}',
-                          ),
-                          if (preview.date != null)
-                            Text(
-                              'Tarih: ${DateFormat('dd.MM.yyyy').format(preview.date!)}',
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 12),
-                FilledButton.icon(
-                  onPressed: preview.hasUsableData
-                      ? () => Navigator.of(context).pop(preview)
-                      : null,
-                  icon: const Icon(Icons.auto_fix_high),
-                  label: const Text('Formu Otomatik Doldur'),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
+      builder: (_) => _ReceiptPasteSheet(defaultCurrency: _currency),
     );
-    textController.dispose();
     if (applyDraft == null || !mounted) return;
 
     setState(() {
@@ -450,22 +387,73 @@ class _AddSubscriptionScreenState extends State<AddSubscriptionScreen> {
                     EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               ),
               child: DropdownButton<String>(
-                value: _billingCycle,
+                value: Subscription.normalizeCycle(_billingCycle),
                 isExpanded: true,
                 underline: const SizedBox.shrink(),
-                items: const [
-                  DropdownMenuItem(
-                    value: 'monthly',
-                    child: Text('Aylık'),
-                  ),
-                  DropdownMenuItem(
-                    value: 'yearly',
-                    child: Text('Yıllık'),
-                  ),
-                ],
+                items: Subscription.supportedCycles.map((cycle) {
+                  return DropdownMenuItem(
+                    value: cycle,
+                    child: Text(
+                      cycle == 'custom'
+                          ? 'Özel gün aralığı'
+                          : Subscription.cycleLabelFor(cycle),
+                    ),
+                  );
+                }).toList(),
                 onChanged: (value) {
                   if (value != null) setState(() => _billingCycle = value);
                 },
+              ),
+            ),
+            if (_billingCycle == 'custom') ...[
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _customDaysController,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Kaç günde bir yenilenir?',
+                  hintText: 'Örn. 14 veya 45',
+                  suffixText: 'gün',
+                  border: OutlineInputBorder(),
+                ),
+                validator: (value) {
+                  if (_billingCycle != 'custom') return null;
+                  final days = int.tryParse((value ?? '').trim());
+                  if (days == null || days < 1 || days > 3650) {
+                    return '1 ile 3650 arasında gün girin';
+                  }
+                  return null;
+                },
+              ),
+            ],
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _splitCountController,
+              keyboardType: TextInputType.number,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                labelText: 'Ortak / Aile Paylaşımı (kişi sayısı)',
+                hintText: '1 = Sadece siz',
+                helperText: _personalShareHelper(currencySymbol),
+                border: const OutlineInputBorder(),
+              ),
+              validator: (value) {
+                final raw = (value ?? '').trim();
+                if (raw.isEmpty) return null;
+                final count = int.tryParse(raw);
+                if (count == null || count < 1 || count > 50) {
+                  return '1 ile 50 arasında kişi sayısı girin';
+                }
+                return null;
+              },
+            ),
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _paymentMethodController,
+              decoration: const InputDecoration(
+                labelText: 'Kart / Ödeme Yöntemi (isteğe bağlı)',
+                hintText: 'Örn. Enpara •••• 1234 veya Apple Pay',
+                border: OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 16),
@@ -581,6 +569,54 @@ class _AddSubscriptionScreenState extends State<AddSubscriptionScreen> {
                 ),
               ),
             ],
+            const SizedBox(height: 16),
+            InputDecorator(
+              decoration: const InputDecoration(
+                labelText: 'Kullanım Kontrolü ("Hâlâ kullanıyor musun?")',
+                border: OutlineInputBorder(),
+                contentPadding:
+                    EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              ),
+              child: DropdownButton<int?>(
+                value: _reviewIntervalDays,
+                isExpanded: true,
+                underline: const SizedBox.shrink(),
+                items: const [
+                  DropdownMenuItem<int?>(value: null, child: Text('Kapalı')),
+                  DropdownMenuItem<int?>(value: 30, child: Text('30 günde bir sor')),
+                  DropdownMenuItem<int?>(value: 60, child: Text('60 günde bir sor')),
+                  DropdownMenuItem<int?>(value: 90, child: Text('90 günde bir sor')),
+                ],
+                onChanged: (value) => setState(() => _reviewIntervalDays = value),
+              ),
+            ),
+            const SizedBox(height: 12),
+            ExpansionTile(
+              tilePadding: const EdgeInsets.symmetric(horizontal: 4),
+              title: const Text('Ek Bilgiler (İptal Linki & Notlar)'),
+              children: [
+                TextFormField(
+                  controller: _cancelUrlController,
+                  keyboardType: TextInputType.url,
+                  decoration: const InputDecoration(
+                    labelText: 'İptal / Hesap Yönetimi URL (isteğe bağlı)',
+                    hintText: 'https://...',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _notesController,
+                  maxLines: 3,
+                  decoration: const InputDecoration(
+                    labelText: 'Notlar (isteğe bağlı)',
+                    hintText: 'Plan detayı, ortak kişiler, kampanya bitişi...',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 8),
+              ],
+            ),
             const SizedBox(height: 24),
             FilledButton.icon(
               onPressed: _saving ? null : _save,
@@ -591,6 +627,134 @@ class _AddSubscriptionScreenState extends State<AddSubscriptionScreen> {
               style: FilledButton.styleFrom(
                 padding: const EdgeInsets.symmetric(vertical: 16),
               ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String? _personalShareHelper(String currencySymbol) {
+    final split = int.tryParse(_splitCountController.text.trim()) ?? 1;
+    final price = double.tryParse(_priceController.text.trim().replaceAll(',', '.'));
+    if (split <= 1 || price == null || price <= 0) return null;
+    final share = price / split;
+    return 'Kendi payınız: $currencySymbol${share.toStringAsFixed(2)} $_currency ($split kişi)';
+  }
+}
+
+class _ReceiptPasteSheet extends StatefulWidget {
+  final String defaultCurrency;
+
+  const _ReceiptPasteSheet({required this.defaultCurrency});
+
+  @override
+  State<_ReceiptPasteSheet> createState() => _ReceiptPasteSheetState();
+}
+
+class _ReceiptPasteSheetState extends State<_ReceiptPasteSheet> {
+  final TextEditingController _textController = TextEditingController();
+  ParsedReceiptDraft _preview = const ParsedReceiptDraft();
+
+  @override
+  void dispose() {
+    _textController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(
+        left: 16,
+        right: 16,
+        top: 16,
+        bottom: MediaQuery.of(context).viewInsets.bottom + 16,
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Text(
+                    'Fatura / SMS Metninden Doldur',
+                    style: Theme.of(context).textTheme.titleMedium,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: () async {
+                    final clip = await Clipboard.getData(Clipboard.kTextPlain);
+                    final pasted = clip?.text ?? '';
+                    if (pasted.isNotEmpty && mounted) {
+                      _textController.text = pasted;
+                      setState(() {
+                        _preview = ReceiptTextParser.parse(pasted);
+                      });
+                    }
+                  },
+                  icon: const Icon(Icons.paste, size: 18),
+                  label: const Text('Panodan Al'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _textController,
+              maxLines: 4,
+              decoration: const InputDecoration(
+                hintText:
+                    'Örn: 08.12.2026 tarihinde NETFLIX.COM işyerinde 189,99 TL harcama...',
+                border: OutlineInputBorder(),
+              ),
+              onChanged: (v) {
+                setState(() {
+                  _preview = ReceiptTextParser.parse(v);
+                });
+              },
+            ),
+            if (_preview.hasUsableData) ...[
+              const SizedBox(height: 12),
+              Card(
+                color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Algılanan Taslak (%${(_preview.confidence * 100).round()} güven)',
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      const SizedBox(height: 4),
+                      if (_preview.name != null) Text('Servis: ${_preview.name}'),
+                      if (_preview.price != null)
+                        Text(
+                          'Tutar: ${_preview.price!.toStringAsFixed(2)} ${_preview.currency ?? widget.defaultCurrency}',
+                        ),
+                      Text(
+                        'Döngü: ${Subscription.cycleLabelFor(_preview.billingCycle)}',
+                      ),
+                      if (_preview.date != null)
+                        Text(
+                          'Tarih: ${DateFormat('dd.MM.yyyy').format(_preview.date!)}',
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              onPressed: _preview.hasUsableData
+                  ? () => Navigator.of(context).pop(_preview)
+                  : null,
+              icon: const Icon(Icons.auto_fix_high),
+              label: const Text('Formu Otomatik Doldur'),
             ),
           ],
         ),

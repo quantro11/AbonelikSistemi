@@ -2,6 +2,17 @@
 
 Bu proje [Semantic Versioning](https://semver.org/) standartlarını takip eder.
 
+## [2.4.0] — 2026-12-08 (Tam Özellik, Güvenlik, Tablet & Web PWA Eşitleme Sürümü)
+
+### Yeni Özellikler
+- **Esnek Fatura Döngüleri & Ortak Paylaşım (`Subscription`, SQLite v6):** `weekly` (haftalık), `monthly` (aylık), `quarterly` (3 aylık), `semiannual` (6 aylık), `yearly` (yıllık) ve `custom` (her `N` günde bir) döngüleri; aile/ortak aboneliklerde kişi başı pay (`splitCount`) ve toplam-pay ayrımı eklendi.
+- **Kart / Ödeme Yöntemi Etiketi, Notlar & Hızlı İptal Linki:** Her aboneliğe kart etiketi (`Enpara •••• 1234` vb.), not ve kopyalanabilir iptal adresi eklendi; ana ekranda kart bazlı filtreleme çipleri eklendi.
+- **Kategori Bazlı Bütçeler (`CategoryBudgetService`) & Kullanım Kontrolü:** Her kategori için ayrı aylık tavan limitleri (`InsightsScreen`, `SettingsScreen`, sesli asistan ve JSON v2 yedek uyumlu) ve *"Hâlâ kullanıyor musun?"* periyodik kullanım/iptal hatırlatıcıları (`NotificationService` & ana ekran kartı) eklendi.
+- **Tek Dokunuşla Ödeme Onayı:** Yenileme günü gelen abonelikler için ana ekranda ve detay ekranında tek dokunuşla `payments` tablosuna ödeme işleme eklendi.
+- **Biyometrik Kilit (`local_auth`) & Şifreli Yedekleme (`.json.enc`):** Parmak izi / yüz tanıma destekli kilit açma (`BiometricAuthService`, `FlutterFragmentActivity`) ile PBKDF2-HMAC-SHA256 + AES-256-GCM parola korumalı `.json.enc` yedek dışa/içe aktarma eklendi.
+- **Tablet Çift Panel Düzen & Geliştirilmiş Widget:** Geniş tabletlerde (`>= 720dp`) çift sütun master-detail düzeni ve aylık özet + yaklaşan 5 yenilemeyi gösteren güncellenmiş Android ana ekran widget'ı eklendi.
+- **Web PWA (`docs/`) & UI Widget Test Paketi:** Web PWA sürümü (`docs/app.html`, `docs/index.html`, `docs/sw.js`) v2.4.0 ile eşitlendi (`.json.enc` dahil tam uyum) ve tüm ekranları kapsayan `widget_screens_test.dart` eklendi.
+
 ## [2.3.0] — 2026-12-08 (Çevrimdışı Otomasyon & Veri Aktarımı Sürümü)
 
 ### Yeni Özellikler

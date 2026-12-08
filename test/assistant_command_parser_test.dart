@@ -208,5 +208,22 @@ void main() {
         'iCloud+',
       );
     });
+
+    test('esnek döngü, ortak paylaşım ve kategori bütçesi komutlarını çözer', () {
+      final sharedAdd = AssistantCommandParser.parse(
+        '3 aylık 300 TL 4 kişilik Game Pass aboneliği ekle',
+      );
+      expect(sharedAdd.action, AssistantActionType.addSubscription);
+      expect(sharedAdd.billingCycle, 'quarterly');
+      expect(sharedAdd.price, closeTo(300, 0.001));
+      expect(sharedAdd.splitCount, 4);
+
+      final catBudget = AssistantCommandParser.parse(
+        'Müzik kategorisi bütçesini 250 TL yap',
+      );
+      expect(catBudget.action, AssistantActionType.setBudget);
+      expect(catBudget.category, 'music');
+      expect(catBudget.price, closeTo(250, 0.001));
+    });
   });
 }

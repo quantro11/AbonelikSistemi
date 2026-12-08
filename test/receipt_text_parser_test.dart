@@ -53,6 +53,17 @@ void main() {
       expect(uk.price, closeTo(11.99, 0.001));
       expect(uk.currency, 'GBP');
       expect(uk.date, DateTime(2026, 12, 1));
+
+      final quarterly = ReceiptTextParser.parse(
+        'JetBrains 3 aylık fatura €24.90 02.12.2026',
+      );
+      expect(quarterly.billingCycle, 'quarterly');
+      expect(quarterly.currency, 'EUR');
+
+      final weekly = ReceiptTextParser.parse(
+        'Haftalık yayın paketi 49,90 TL',
+      );
+      expect(weekly.billingCycle, 'weekly');
     });
 
     test('bilinmeyen işyeri metnini temizleyip taslak oluşturur', () {

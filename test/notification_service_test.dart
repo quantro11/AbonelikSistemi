@@ -80,4 +80,27 @@ void main() {
     expect(trial.scheduledLocalTime, DateTime(2026, 11, 24, 10, 0));
     expect(trial.title, 'Deneme Süresi Uyarısı');
   });
+
+  test('computeScheduledAlerts kullanım/iptal kontrolü uyarısı üretir', () {
+    final now = DateTime(2026, 11, 22, 8, 0);
+    final sub = Subscription(
+      id: 15,
+      name: 'Gym',
+      price: 600,
+      currency: 'TRY',
+      billingCycle: 'monthly',
+      splitCount: 2,
+      reviewIntervalDays: 30,
+      startDate: DateTime(2026, 10, 1),
+    );
+    final alerts = NotificationService.computeScheduledAlerts(
+      [sub],
+      alertHour: 9,
+      now: now,
+    );
+    final review = alerts.firstWhere((a) => a.payload == 'review:15');
+    expect(review.id, NotificationService.usageReviewNotificationBaseId + 15);
+    expect(review.title, 'Kullanım Kontrolü');
+    expect(review.body, contains('300.00 TRY'));
+  });
 }

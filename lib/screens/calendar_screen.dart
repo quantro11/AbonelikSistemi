@@ -48,29 +48,11 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
   /// Bir aboneliğin verilen ay içindeki (geçmişte kalmayan) yenileme günleri.
   List<DateTime> _renewalDatesIn(DateTime firstOfMonth, Subscription s) {
-    final result = <DateTime>[];
-    final lastDay = DateTime(firstOfMonth.year, firstOfMonth.month + 1, 0);
-    final today = DateTime.now();
-    final todayOnly = DateTime(today.year, today.month, today.day);
-
-    if (s.billingCycle == 'yearly') {
-      for (var y = s.startDate.year; ; y++) {
-        final d = Subscription.clampedDate(y, s.startDate.month, s.startDate.day);
-        if (d.isAfter(lastDay)) break;
-        if (!d.isBefore(firstOfMonth) && !d.isBefore(todayOnly)) result.add(d);
-      }
-    } else {
-      for (var months = 0; ; months++) {
-        final d = Subscription.clampedDate(
-          s.startDate.year,
-          s.startDate.month + months,
-          s.startDate.day,
-        );
-        if (d.isAfter(lastDay)) break;
-        if (!d.isBefore(firstOfMonth) && !d.isBefore(todayOnly)) result.add(d);
-      }
-    }
-    return result;
+    return s.occurrencesInMonth(
+      firstOfMonth.year,
+      firstOfMonth.month,
+      minDate: DateTime.now(),
+    );
   }
 
   /// Ay içinde yenilenecek abonelikler: gün -> abonelikler.
@@ -123,11 +105,13 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 ),
                 title: Text(s.name),
                 subtitle: Text(
-                  s.billingCycle == 'yearly' ? 'Yıllık' : 'Aylık',
+                  s.isShared
+                      ? '${s.cycleLabel} • 1/${s.effectiveSplitCount} pay'
+                      : s.cycleLabel,
                 ),
                 trailing: Text(
                   '${CurrencyConverter.symbols[s.currency] ?? ''}'
-                  '${_amountFormat.format(s.price)} ${s.currency}',
+                  '${_amountFormat.format(s.effectivePrice)} ${s.currency}',
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
                 onTap: () {
@@ -189,10 +173,14 @@ class _CalendarScreenState extends State<CalendarScreen> {
           },
           icon: const Icon(Icons.chevron_left),
         ),
-        Text(
-          '${_trMonths[_visibleMonth.month - 1]} ${_visibleMonth.year}'
-          '${isCurrentMonth ? ' (bu ay)' : ''}',
-          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+        Expanded(
+          child: Text(
+            '${_trMonths[_visibleMonth.month - 1]} ${_visibleMonth.year}'
+            '${isCurrentMonth ? ' (bu ay)' : ''}',
+            textAlign: TextAlign.center,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+          ),
         ),
         IconButton(
           tooltip: 'Sonraki ay',

@@ -1,6 +1,6 @@
 # Google Play Console Başvuru & Yayın Paketi (`com.quantro.subscription_manager`)
 
-Bu klasör, **Abonelik Yöneticisi (`v2.1.0+5`, `targetSdk 36`)** uygulamasını Google Play Store'a tek seferde, politika reddi almadan yüklemen için gereken **tüm görselleri ve form metinlerini** içerir.
+Bu klasör, **Abonelik Yöneticisi (`v2.4.0+10`, `targetSdk 36`)** uygulamasını Google Play Store'a tek seferde, politika reddi almadan yüklemen için gereken **tüm görselleri ve form metinlerini** içerir.
 
 ---
 
