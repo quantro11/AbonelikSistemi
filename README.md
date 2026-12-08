@@ -1,4 +1,4 @@
-# Abonelik Yöneticisi (`AbonelikSistemi` v2.2)
+# Abonelik Yöneticisi (`AbonelikSistemi` v2.2.5)
 
 [![Build & Release](https://github.com/quantro11/AbonelikSistemi/actions/workflows/build-apk.yml/badge.svg)](https://github.com/quantro11/AbonelikSistemi/actions/workflows/build-apk.yml)
 [![Latest Release](https://img.shields.io/github/v/release/quantro11/AbonelikSistemi?label=S%C3%BCr%C3%BCm)](https://github.com/quantro11/AbonelikSistemi/releases/latest)
@@ -9,14 +9,14 @@
 Tamamen **çevrimdışı (offline)**, sunucusuz, reklamsız ve gizlilik öncelikli **Kişisel Finans ve Abonelik Yönetimi** uygulaması (Flutter + SQLite • `targetSdk 36` Google Play Store uyumlu).  
 Paket kimliği: `com.quantro.subscription_manager`
 
-> **Android İndir (`v2.1.0`):** [Doğrudan APK & Google Play AAB Release Sayfası](https://github.com/quantro11/AbonelikSistemi/releases/latest)  
+> **Android İndir (`v2.2.5`):** [Doğrudan APK & Google Play AAB Release Sayfası](https://github.com/quantro11/AbonelikSistemi/releases/latest)  
 > **Google Play Mağaza Paketi:** [store/play_store/PLAY_CONSOLE_BASVURU_PAKETI.md](store/play_store/PLAY_CONSOLE_BASVURU_PAKETI.md) (`512×512` ikon, `1024×500` öne çıkan grafik, 6 adet `1080×1920` ekran görüntüsü ve tüm form metinleri)  
 > **Canlı Web Uygulaması (PWA):** `docs/app.html` — Android ile birebir uyumlu JSON v2 yedekleme (Vercel `vercel.json` + GitHub Pages hazır)  
 > **Gizlilik Politikası:** [PRIVACY_POLICY.md](PRIVACY_POLICY.md) • **Yayınlama Rehberi:** [docs/RELEASE_GUIDE.md](docs/RELEASE_GUIDE.md) • **Değişiklik Günlüğü:** [CHANGELOG.md](CHANGELOG.md)
 
 ---
 
-## Özellikler (`v2.2.0`)
+## Özellikler (`v2.2.5`)
 
 | Modül | Özellikler |
 | :--- | :--- |

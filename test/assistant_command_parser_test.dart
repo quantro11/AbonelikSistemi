@@ -32,6 +32,25 @@ void main() {
       expect(cmd.targetName, 'Netflix');
     });
 
+    test('Abonelik Yöneticisindeki ve kesme işaretli ekleri temizler', () {
+      final cmd1 = AssistantCommandParser.parse(
+        'Hey Siri, Abonelik Yöneticisindeki YouTube aboneliğimi kaldır',
+      );
+      expect(cmd1.action, AssistantActionType.deleteSubscription);
+      expect(cmd1.targetName, 'YouTube Premium');
+
+      final cmd2 = AssistantCommandParser.parse("Netflix'in aboneliğini sil");
+      expect(cmd2.action, AssistantActionType.deleteSubscription);
+      expect(cmd2.targetName, 'Netflix');
+
+      final cmd3 = AssistantCommandParser.parse(
+        'YouTube ücretini 149,90 TL yap',
+      );
+      expect(cmd3.action, AssistantActionType.updateSubscription);
+      expect(cmd3.targetName, 'YouTube Premium');
+      expect(cmd3.price, closeTo(149.90, 0.001));
+    });
+
     test('İptal etme ve yeniden aktifleştirme komutlarını ayırt eder', () {
       final cancel = AssistantCommandParser.parse(
         'Spotify aboneliğini iptal et',

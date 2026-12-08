@@ -2,6 +2,12 @@
 
 Bu proje [Semantic Versioning](https://semver.org/) standartlarını takip eder.
 
+## [2.2.5] — 2026-12-08 (Sesli Asistan Çözümleyici & Sürüm Paketi Düzeltmesi)
+
+### Hata Düzeltmeleri & İyileştirmeler
+- **Türkçe Doğal Dil Çözümleyici (`lib/services/assistant_command_parser.dart`):** Dart `RegExp` kelime sınırı (`\b`, `\w`) kurallarının Türkçe karakterlerde (`ç, ğ, ı, ö, ş, ü`) başarısız olmasına yol açan hata giderildi; `"Abonelik Yöneticisi'nde"`, `"Abonelik Yöneticisindeki"`, yazım sapmaları (`"yöneicisinde"`), kesme işaretli iyelik ekleri (`"Netflix'in"`) ve `"fiyatını"`, `"ödeme"` gibi Türkçe kelimelerin temizlenmesi düzeltildi.
+- **Sesli Asistan Servisi & Kısayollar:** `VoiceAssistantService.listenAndExecute` sözdizimi düzeltmesi birleştirildi; Siri (`AppDelegate.swift`) için `"kaldır"` sesli kısayol kalıpları ve `docs/PLATFORM_IMPORT.md` rehberi eklendi.
+
 ## [2.2.0] — 2026-12-03 (Siri & Google Asistan Tam Yetki Sürümü)
 
 ### Yeni Özellikler

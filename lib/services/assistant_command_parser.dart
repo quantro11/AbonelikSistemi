@@ -1232,6 +1232,19 @@ class AssistantCommandParser {
 
   // ---------- İç Yardımcılar ----------
 
+  static const String _trWordClass = r'[a-z0-9çğıöşüâîû]';
+  static const String _trBoundary =
+      r'(?:(?<![a-z0-9çğıöşüâîû])(?=[a-z0-9çğıöşüâîû])|(?<=[a-z0-9çğıöşüâîû])(?![a-z0-9çğıöşüâîû]))';
+
+  /// Dart RegExp'in ASCII-only `\b` ve `\w` davranışını Türkçe harfleri
+  /// (`ç, ğ, ı, ö, ş, ü, â, î, û`) kapsayacak şekilde uyarlar.
+  static RegExp _trRegExp(String pattern) {
+    final adapted = pattern
+        .replaceAll(r'\b', _trBoundary)
+        .replaceAll(r'\w', _trWordClass);
+    return RegExp(adapted);
+  }
+
   static String _stripWakeAndAppPhrases(String raw) {
     var s = normalizeTr(raw);
     // Noktalama temizliği (ondalık ayırıcı ve + işareti korunur)
@@ -1245,16 +1258,25 @@ class AssistantCommandParser {
       '',
     );
 
-    // Uygulama adı kalıpları ("abonelik yöneticisinde", "abonelik yöneicisinde", vb.)
+    const appSuffixPattern =
+        r"(?:'?(?:n?d[ea](?:ki(?:n[ıiuü])?)?|n?d[ea]n|y?l[ea]|n?[ıiuü]n|[ıi])"
+        r"|\s+uygulamas[ıi](?:'?(?:n?d[ea](?:ki(?:n[ıiuü])?)?|n?d[ea]n)|(?:\s+i[çc]inde(?:ki)?))?"
+        r"|\s+i[çc]inde(?:ki)?)?";
+
+    // Uygulama adı kalıpları ("abonelik yöneticisinde", "Abonelik Yöneticisi'nde", "yöneicisinde", vb.)
     s = s.replaceAll(
       RegExp(
-        r"\babonelik\s+y[oö]ne?ticisi(?:'?[nd]e[n]?|nden|nde|de|den|ile|\s+uygulamas[ıi]nda|\s+i[çc]inde)?\b",
+        r'(?<![a-z0-9çğıöşüâîû])abonelik\s+y[oö]ne?t?icisi'
+        '$appSuffixPattern'
+        r'(?![a-z0-9çğıöşüâîû])',
       ),
       ' ',
     );
     s = s.replaceAll(
       RegExp(
-        r"\babonelik\s+sistemi(?:'?[nd]e[n]?|nde|de|den|ile)?\b",
+        r'(?<![a-z0-9çğıöşüâîû])abonelik\s+sistemi'
+        '$appSuffixPattern'
+        r'(?![a-z0-9çğıöşüâîû])',
       ),
       ' ',
     );
@@ -1264,7 +1286,7 @@ class AssistantCommandParser {
       ),
       ' ',
     );
-    s = s.replaceAll(RegExp(r'\blütfen\b|\blutfen\b|\bplease\b'), ' ');
+    s = s.replaceAll(_trRegExp(r'\blütfen\b|\blutfen\b|\bplease\b'), ' ');
     return s.replaceAll(RegExp(r'\s+'), ' ').trim();
   }
 
@@ -1275,23 +1297,23 @@ class AssistantCommandParser {
   }) {
     var s = normalizedInput;
     for (final pattern in removePatterns) {
-      s = s.replaceAll(RegExp(pattern), ' ');
+      s = s.replaceAll(_trRegExp(pattern), ' ');
     }
     if (stripNumbersAndCurrency) {
       s = s.replaceAll(
         RegExp(
-          r'(?:₺|\$|€)?\s*\d+(?:[.,]\d+)?\s*(?:tl|try|türk\s+lirası|turk\s+lirasi|lira|dolar|usd|dollar|euro|avro|eur|₺|\$|€)?',
+          r'(?:₺|\$|€)?\s*\d+(?:[.,]\d+)?\s*(?:(?:tl|try|türk\s+lirası|turk\s+lirasi|lira|dolar|usd|dollar|euro|avro|eur)(?![a-z0-9çğıöşüâîû])|₺|\$|€)?',
         ),
         ' ',
       );
       s = s.replaceAll(
-        RegExp(r'\b(tl|try|lira|dolar|usd|euro|avro|eur)\b'),
+        _trRegExp(r'\b(tl|try|lira|dolar|usd|euro|avro|eur)\b'),
         ' ',
       );
     }
     // "aboneliğini", "aboneliğimi", "aboneliği", "üyeliğini" gibi genel ekleri soy
     s = s.replaceAll(
-      RegExp(
+      _trRegExp(
         r'\b(aboneliğini|aboneligini|aboneliğimi|aboneligimi|aboneliği|aboneligi|abonelik|üyeliğini|uyeligini|üyeliğimi|uyeligimi|üyeliği|uyeligi|üyelik|uyelik|paketini|planını|planini|subscription)\b',
       ),
       ' ',
@@ -1304,7 +1326,7 @@ class AssistantCommandParser {
     if (s.isEmpty) return null;
     // Kesme işareti ile gelen Türkçe çekim eklerini soy ("Netflix'i" -> "Netflix")
     s = s.replaceAll(
-      RegExp(r"['’](?:y?[ıiuü]|n?[ıiuü]|y?[ae]|[dt][ae]n|[dt][ae]|n[ıiuü]n)$"),
+      RegExp(r"['’](?:y?[ıiuü]|n?[ıiuü]|y?[ae]|[dt][ae]n|[dt][ae]|n?[ıiuü]n)$"),
       '',
     );
     s = s.replaceAll(RegExp(r'^[\s,.\-]+|[\s,.\-]+$'), '').trim();
@@ -1315,7 +1337,7 @@ class AssistantCommandParser {
   static String _stripPossessiveAndCaseSuffixes(String input) {
     var s = normalizeTr(input);
     s = s.replaceAll(
-      RegExp(r"['’](?:y?[ıiuü]|n?[ıiuü]|y?[ae]|[dt][ae]n|[dt][ae]|n[ıiuü]n)$"),
+      RegExp(r"['’](?:y?[ıiuü]|n?[ıiuü]|y?[ae]|[dt][ae]n|[dt][ae]|n?[ıiuü]n)$"),
       '',
     );
     return s.trim();
@@ -1369,7 +1391,7 @@ class AssistantCommandParser {
   static double? _extractPrice(String text) {
     // Önce para birimi ile yan yana duran sayıyı yakala (örn. "149,90 TL", "$20")
     final withCurrency = RegExp(
-      r'(?:(₺|\$|€)\s*(\d+(?:[.,]\d+)?)|(\d+(?:[.,]\d+)?)\s*(?:tl|try|türk\s+lirası|turk\s+lirasi|lira|dolar|usd|dollar|euro|avro|eur|₺|\$|€)\b)',
+      r'(?:(₺|\$|€)\s*(\d+(?:[.,]\d+)?)|(\d+(?:[.,]\d+)?)\s*(?:(?:tl|try|türk\s+lirası|turk\s+lirasi|lira|dolar|usd|dollar|euro|avro|eur)(?![a-z0-9çğıöşüâîû])|₺|\$|€))',
     ).firstMatch(text);
     if (withCurrency != null) {
       final numStr = withCurrency.group(2) ?? withCurrency.group(3);
@@ -1381,7 +1403,7 @@ class AssistantCommandParser {
         .replaceAll(RegExp(r'\bmicrosoft\s+365\b'), 'microsoft')
         .replaceAll(RegExp(r'\boffice\s+365\b'), 'office')
         .replaceAll(RegExp(r'\bgoogle\s+1\b'), 'google one')
-        .replaceAll(RegExp(r'\b12\s+ayl[ıi]k\b'), 'yıllık');
+        .replaceAll(_trRegExp(r'\b12\s+ayl[ıi]k\b'), 'yıllık');
 
     final anyNum = RegExp(r'\b(\d+(?:[.,]\d+)?)\b').firstMatch(cleanedBrands);
     if (anyNum != null) {
