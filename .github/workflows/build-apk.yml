@@ -132,16 +132,19 @@ jobs:
                       f'storeFile=upload-keystore.jks\n'
                   )
               if p.endswith('.kts'):
-                  header = (
+                  imports = (
                       'import java.util.Properties\n'
-                      'import java.io.FileInputStream\n'
+                      'import java.io.FileInputStream\n\n'
+                  )
+                  props_init = (
                       'val keystoreProperties = Properties()\n'
                       'val keystorePropertiesFile = rootProject.file("key.properties")\n'
                       'if (keystorePropertiesFile.exists()) {\n'
                       '    keystoreProperties.load(FileInputStream(keystorePropertiesFile))\n'
                       '}\n\n'
                   )
-                  s = header + s
+                  s = imports + s
+                  s = s.replace('\nandroid {', '\n' + props_init + 'android {', 1)
                   signing_block = (
                       '    signingConfigs {\n'
                       '        create("release") {\n'
@@ -149,6 +152,8 @@ jobs:
                       '            keyPassword = keystoreProperties.getProperty("keyPassword")\n'
                       '            storeFile = file(keystoreProperties.getProperty("storeFile"))\n'
                       '            storePassword = keystoreProperties.getProperty("storePassword")\n'
+                      '            enableV1Signing = true\n'
+                      '            enableV2Signing = true\n'
                       '        }\n'
                       '    }\n'
                       '    buildTypes {'

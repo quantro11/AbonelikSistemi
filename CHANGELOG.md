@@ -2,6 +2,11 @@
 
 Bu proje [Semantic Versioning](https://semver.org/) standartlarını takip eder.
 
+## [2.2.6] — 2026-12-08 (Üretim İmzalama Anahtarı & V1+V2 Uyumluluk Sürümü)
+
+### İyileştirmeler
+- **Kalıcı Üretim İmzalama (`build-apk.yml`):** CI hattındaki Gradle Kotlin DSL (`build.gradle.kts`) imzalama enjeksiyonu `plugins {}` bloğu sonrası konumlandırılacak şekilde düzeltildi; `enableV1Signing = true` ve `enableV2Signing = true` etkinleştirildi ve kalıcı `quantro-release` sertifikasıyla imzalama sağlandı (geçici `Android Debug` anahtarı çakışmaları ve cihaz güvenlik uyarıları önlendi).
+
 ## [2.2.5] — 2026-12-08 (Sesli Asistan Çözümleyici & Sürüm Paketi Düzeltmesi)
 
 ### Hata Düzeltmeleri & İyileştirmeler
