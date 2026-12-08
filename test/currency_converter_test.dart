@@ -68,5 +68,22 @@ void main() {
       await CurrencyConverter.load();
       expect(CurrencyConverter.usdToTryRate, closeTo(1 / 0.029, 0.0001));
     });
+
+    test('GBP ve CHF dönüşümü ve tekil kur güncelleme çalışır', () async {
+      SharedPreferences.setMockInitialValues({});
+      await CurrencyConverter.load();
+
+      expect(CurrencyConverter.supportedCurrencies, containsAll(['GBP', 'CHF']));
+      expect(CurrencyConverter.symbols['GBP'], '£');
+      expect(CurrencyConverter.symbols['CHF'], 'CHF');
+      expect(CurrencyConverter.convert(100, 'GBP', 'USD'), closeTo(127.0, 0.001));
+      expect(CurrencyConverter.convert(100, 'CHF', 'USD'), closeTo(113.0, 0.001));
+
+      await CurrencyConverter.saveRate('GBP', 0.8);
+      await CurrencyConverter.saveRate('CHF', 0.9);
+      expect(CurrencyConverter.usdToGbpRate, closeTo(0.8, 0.0001));
+      expect(CurrencyConverter.usdToChfRate, closeTo(0.9, 0.0001));
+      expect(CurrencyConverter.convert(80, 'GBP', 'USD'), closeTo(100.0, 0.0001));
+    });
   });
 }

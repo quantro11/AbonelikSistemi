@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../app_info.dart';
+import '../models/categories.dart';
 import '../models/subscription.dart';
 import '../services/export_service.dart';
 import '../services/notification_service.dart';
@@ -12,6 +13,8 @@ import '../services/pin_lock_service.dart';
 import '../services/voice_assistant_service.dart';
 import '../services/widget_service.dart';
 import '../theme/theme_controller.dart';
+import '../widgets/custom_category_dialog.dart';
+import 'bank_import_screen.dart';
 import 'pin_lock_screen.dart';
 import 'voice_assistant_screen.dart';
 
@@ -212,68 +215,94 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final eurController = TextEditingController(
       text: CurrencyConverter.usdToEurRate.toStringAsFixed(2),
     );
+    final gbpController = TextEditingController(
+      text: CurrencyConverter.usdToGbpRate.toStringAsFixed(2),
+    );
+    final chfController = TextEditingController(
+      text: CurrencyConverter.usdToChfRate.toStringAsFixed(2),
+    );
     final formKey = GlobalKey<FormState>();
+
+    String? validateRate(String? value) {
+      final parsed = double.tryParse((value ?? '').trim().replaceAll(',', '.'));
+      if (parsed == null || parsed <= 0) {
+        return 'Geçerli bir kur girin';
+      }
+      return null;
+    }
 
     final saved = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Döviz Kurları'),
-        content: Form(
-          key: formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextFormField(
-                controller: tryController,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
+        content: SingleChildScrollView(
+          child: Form(
+            key: formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextFormField(
+                  controller: tryController,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: '1 USD = ? TRY',
+                    border: OutlineInputBorder(),
+                  ),
+                  validator: validateRate,
                 ),
-                decoration: const InputDecoration(
-                  labelText: '1 USD = ? TRY',
-                  border: OutlineInputBorder(),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: eurController,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: '1 USD = ? EUR',
+                    border: OutlineInputBorder(),
+                  ),
+                  validator: validateRate,
                 ),
-                validator: (value) {
-                  final parsed =
-                      double.tryParse((value ?? '').trim().replaceAll(',', '.'));
-                  if (parsed == null || parsed <= 0) {
-                    return 'Geçerli bir kur girin';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: eurController,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: gbpController,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: '1 USD = ? GBP (£)',
+                    border: OutlineInputBorder(),
+                  ),
+                  validator: validateRate,
                 ),
-                decoration: const InputDecoration(
-                  labelText: '1 USD = ? EUR',
-                  border: OutlineInputBorder(),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: chfController,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: '1 USD = ? CHF',
+                    border: OutlineInputBorder(),
+                  ),
+                  validator: validateRate,
                 ),
-                validator: (value) {
-                  final parsed =
-                      double.tryParse((value ?? '').trim().replaceAll(',', '.'));
-                  if (parsed == null || parsed <= 0) {
-                    return 'Geçerli bir kur girin';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 12),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  'Toplam gider hesaplanırken bu kurlar kullanılır. '
-                  'Uygulama çevrimdışı olduğu için kurları kendiniz '
-                  'güncel tutmanız önerilir.',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Colors.grey.shade600,
+                const SizedBox(height: 12),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'Toplam gider hesaplanırken bu kurlar kullanılır. '
+                    'Uygulama çevrimdışı olduğu için kurları kendiniz '
+                    'güncel tutmanız önerilir.',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Colors.grey.shade600,
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
         actions: [
@@ -293,13 +322,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
     final tryText = tryController.text.trim();
     final eurText = eurController.text.trim();
+    final gbpText = gbpController.text.trim();
+    final chfText = chfController.text.trim();
     tryController.dispose();
     eurController.dispose();
+    gbpController.dispose();
+    chfController.dispose();
     if (saved != true || !mounted) return;
 
     await CurrencyConverter.saveRates(
       usdToTry: double.parse(tryText.replaceAll(',', '.')),
       usdToEur: double.parse(eurText.replaceAll(',', '.')),
+      usdToGbp: double.parse(gbpText.replaceAll(',', '.')),
+      usdToChf: double.parse(chfText.replaceAll(',', '.')),
     );
     HapticFeedback.lightImpact();
     if (!mounted) return;
@@ -307,6 +342,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Döviz kurları güncellendi.')),
     );
+  }
+
+  Future<void> _addOrEditCustomCategory([CategoryInfo? existing]) async {
+    final result = await showCustomCategoryDialog(context, existing: existing);
+    if (result != null && mounted) {
+      setState(() {});
+    }
+  }
+
+  Future<void> _deleteCustomCategory(CategoryInfo cat) async {
+    await CategoryCatalog.deleteCustom(cat.key);
+    if (mounted) {
+      setState(() {});
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('"${cat.label}" kategorisi silindi.')),
+      );
+    }
   }
 
   Future<void> _importCsv() async {
@@ -596,7 +648,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Çevrimiçi olmayan dönüşüm için 1 USD bazında kur girin.',
+                  'Çevrimdışı dönüşüm için 1 USD bazında kur girin.',
                   style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
                 ),
                 const SizedBox(height: 8),
@@ -606,10 +658,60 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     title: const Text('Kurları düzenle'),
                     subtitle: Text(
                       '1 USD = ${CurrencyConverter.usdToTryRate.toStringAsFixed(2)} TRY'
-                      '  •  1 USD = ${CurrencyConverter.usdToEurRate.toStringAsFixed(2)} EUR',
+                      ' • ${CurrencyConverter.usdToEurRate.toStringAsFixed(2)} EUR'
+                      ' • ${CurrencyConverter.usdToGbpRate.toStringAsFixed(2)} GBP'
+                      ' • ${CurrencyConverter.usdToChfRate.toStringAsFixed(2)} CHF',
                     ),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: _editFxRates,
+                  ),
+                ),
+                const SizedBox(height: 28),
+                Text(
+                  'Özel Kategoriler',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '${CategoryCatalog.builtIn.length} yerleşik kategoriye ek olarak kendi kategorilerinizi oluşturun.',
+                  style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
+                ),
+                const SizedBox(height: 8),
+                Card(
+                  child: Column(
+                    children: [
+                      for (final cat in CategoryCatalog.custom) ...[
+                        ListTile(
+                          leading: CircleAvatar(
+                            backgroundColor: cat.color.withValues(alpha: 0.15),
+                            child: Icon(cat.icon, color: cat.color, size: 20),
+                          ),
+                          title: Text(cat.label),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                tooltip: 'Düzenle',
+                                icon: const Icon(Icons.edit_outlined, size: 20),
+                                onPressed: () => _addOrEditCustomCategory(cat),
+                              ),
+                              IconButton(
+                                tooltip: 'Sil',
+                                icon: const Icon(Icons.delete_outline, size: 20),
+                                onPressed: () => _deleteCustomCategory(cat),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Divider(height: 1),
+                      ],
+                      ListTile(
+                        leading: const Icon(Icons.add_circle_outline),
+                        title: const Text('Yeni özel kategori ekle'),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => _addOrEditCustomCategory(),
+                      ),
+                    ],
                   ),
                 ),
                 const SizedBox(height: 28),
@@ -788,6 +890,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             : const Icon(Icons.chevron_right),
                         onTap: () =>
                             _runExport(ExportService.exportCsvAndShare),
+                      ),
+                      const Divider(height: 1),
+                      ListTile(
+                        leading: const Icon(Icons.document_scanner_outlined),
+                        title: const Text('Banka ekstresi eşleştir (CSV)'),
+                        subtitle: const Text(
+                          'Ekstreden tekrarlayan abonelikleri otomatik bul',
+                        ),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () async {
+                          await Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const BankImportScreen(),
+                            ),
+                          );
+                          await _load();
+                        },
                       ),
                       const Divider(height: 1),
                       ListTile(

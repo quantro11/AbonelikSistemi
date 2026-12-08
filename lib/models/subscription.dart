@@ -141,26 +141,39 @@ class Subscription {
 
 /// Uygulama tamamen çevrimdışı çalıştığı için döviz çevrimi dahili bir
 /// tabloyla yapılır. Kullanıcı Ayarlar > Döviz Kurları bölümünden
-/// (1 USD = ? TRY / EUR) oranları elle güncelleyebilir; burada saklanır.
+/// (1 USD = ? TRY / EUR / GBP / CHF) oranları elle güncelleyebilir; burada saklanır.
 class CurrencyConverter {
-  static const List<String> supportedCurrencies = ['TRY', 'USD', 'EUR'];
+  static const List<String> supportedCurrencies = [
+    'TRY',
+    'USD',
+    'EUR',
+    'GBP',
+    'CHF',
+  ];
 
   static const Map<String, String> symbols = {
     'TRY': '₺',
     'USD': r'$',
     'EUR': '€',
+    'GBP': '£',
+    'CHF': 'CHF',
   };
 
   /// Varsayılan oranlar: 1 birim döviz = kaç USD.
   /// TRY 0.029 -> 1 USD ≈ 34.48 TRY; EUR 1.09 -> 1 EUR = 1.09 USD.
+  /// GBP 1.27 -> 1 GBP = 1.27 USD; CHF 1.13 -> 1 CHF = 1.13 USD.
   static const Map<String, double> _defaultToUsd = {
     'TRY': 0.029,
     'USD': 1.0,
     'EUR': 1.09,
+    'GBP': 1.27,
+    'CHF': 1.13,
   };
 
   static const String _prefUsdToTry = 'fx_usd_try';
   static const String _prefUsdToEur = 'fx_usd_eur';
+  static const String _prefUsdToGbp = 'fx_usd_gbp';
+  static const String _prefUsdToChf = 'fx_usd_chf';
 
   static Map<String, double> _toUsd = Map.of(_defaultToUsd);
 
@@ -170,9 +183,13 @@ class CurrencyConverter {
     final prefs = await SharedPreferences.getInstance();
     final usdToTry = _safeDouble(prefs, _prefUsdToTry);
     final usdToEur = _safeDouble(prefs, _prefUsdToEur);
+    final usdToGbp = _safeDouble(prefs, _prefUsdToGbp);
+    final usdToChf = _safeDouble(prefs, _prefUsdToChf);
     _toUsd = Map.of(_defaultToUsd);
     if (usdToTry != null && usdToTry > 0) _toUsd['TRY'] = 1 / usdToTry;
     if (usdToEur != null && usdToEur > 0) _toUsd['EUR'] = 1 / usdToEur;
+    if (usdToGbp != null && usdToGbp > 0) _toUsd['GBP'] = 1 / usdToGbp;
+    if (usdToChf != null && usdToChf > 0) _toUsd['CHF'] = 1 / usdToChf;
   }
 
   /// Bozuk/uyumsuz bir değer saklanmışsa çevrimi çökertmeden yoksay.
@@ -186,19 +203,59 @@ class CurrencyConverter {
   }
 
   /// Kullanıcının girdiği kurları kaydeder:
-  /// [usdToTry] -> 1 USD kaç TRY; [usdToEur] -> 1 USD kaç EUR.
+  /// [usdToTry] -> 1 USD kaç TRY; [usdToEur] -> 1 USD kaç EUR;
+  /// opsiyonel [usdToGbp] ve [usdToChf] de saklanır.
   static Future<void> saveRates({
     required double usdToTry,
     required double usdToEur,
+    double? usdToGbp,
+    double? usdToChf,
   }) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setDouble(_prefUsdToTry, usdToTry);
     await prefs.setDouble(_prefUsdToEur, usdToEur);
+    if (usdToGbp != null && usdToGbp > 0) {
+      await prefs.setDouble(_prefUsdToGbp, usdToGbp);
+    }
+    if (usdToChf != null && usdToChf > 0) {
+      await prefs.setDouble(_prefUsdToChf, usdToChf);
+    }
     await load();
+  }
+
+  /// Tek bir para biriminin 1 USD karşılığını günceller (`TRY`, `EUR`, `GBP`, `CHF`).
+  static Future<void> saveRate(String currency, double usdToCurrency) async {
+    if (usdToCurrency <= 0 || !usdToCurrency.isFinite) return;
+    final prefs = await SharedPreferences.getInstance();
+    switch (currency.toUpperCase()) {
+      case 'TRY':
+        await prefs.setDouble(_prefUsdToTry, usdToCurrency);
+        break;
+      case 'EUR':
+        await prefs.setDouble(_prefUsdToEur, usdToCurrency);
+        break;
+      case 'GBP':
+        await prefs.setDouble(_prefUsdToGbp, usdToCurrency);
+        break;
+      case 'CHF':
+        await prefs.setDouble(_prefUsdToChf, usdToCurrency);
+        break;
+      default:
+        return;
+    }
+    await load();
+  }
+
+  static double rateFromUsd(String currency) {
+    final toUsd = _toUsd[currency.toUpperCase()];
+    if (toUsd == null || toUsd <= 0) return 1.0;
+    return 1 / toUsd;
   }
 
   static double get usdToTryRate => 1 / _toUsd['TRY']!;
   static double get usdToEurRate => 1 / _toUsd['EUR']!;
+  static double get usdToGbpRate => 1 / _toUsd['GBP']!;
+  static double get usdToChfRate => 1 / _toUsd['CHF']!;
 
   static double convert(double amount, String from, String to) {
     if (from == to) return amount;

@@ -1186,7 +1186,7 @@ class VoiceAssistantService {
             cmd.action,
             source,
             'Geçersiz Para Birimi',
-            'Desteklenen para birimleri: Türk Lirası (TRY), Dolar (USD) ve Euro (EUR).',
+            'Desteklenen para birimleri: TRY, USD, EUR, GBP ve CHF.',
           );
         }
         await prefs.setString('display_currency', curr);
@@ -1212,24 +1212,24 @@ class VoiceAssistantService {
             'Geçerli bir döviz kuru belirtin.',
           );
         }
-        if (target == 'EUR') {
-          await CurrencyConverter.saveRates(
-            usdToTry: CurrencyConverter.usdToTryRate,
-            usdToEur: rate,
-          );
+        if (target == 'EUR' || target == 'GBP' || target == 'CHF') {
+          await CurrencyConverter.saveRate(target, rate);
         } else {
-          await CurrencyConverter.saveRates(
-            usdToTry: rate,
-            usdToEur: CurrencyConverter.usdToEurRate,
-          );
+          await CurrencyConverter.saveRate('TRY', rate);
         }
+        final targetLabel = target == 'EUR'
+            ? 'Euro'
+            : target == 'GBP'
+                ? 'İngiliz Sterlini'
+                : target == 'CHF'
+                    ? 'İsviçre Frangı'
+                    : 'Türk Lirası';
         return AssistantExecutionResult(
           success: true,
           action: cmd.action,
           title: 'Döviz Kuru Güncellendi',
-          spokenResponse: target == 'EUR'
-              ? '1 Dolar eşittir ${rate.toStringAsFixed(2)} Euro olarak güncellendi.'
-              : '1 Dolar eşittir ${rate.toStringAsFixed(2)} Türk Lirası olarak güncellendi.',
+          spokenResponse:
+              '1 Dolar eşittir ${rate.toStringAsFixed(2)} $targetLabel olarak güncellendi.',
           source: source,
           dataChanged: true,
           bypassedPin: bypassedPin,

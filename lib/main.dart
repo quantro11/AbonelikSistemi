@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'app_navigation.dart';
+import 'models/categories.dart';
 import 'models/subscription.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/pin_lock_screen.dart';
@@ -16,9 +17,10 @@ Future<void> main() async {
   await NotificationService.init();
   await NotificationService.syncAllScheduledAlerts();
 
-  // Kaydedilmiş tema, döviz kuru ve PIN kilidi tercihlerini yükle.
+  // Kaydedilmiş tema, döviz kuru, özel kategoriler ve PIN kilidi tercihlerini yükle.
   await ThemeController.instance.load();
   await CurrencyConverter.load();
+  await CategoryCatalog.load();
   final pinEnabled = await PinLockService.isEnabled();
 
   VoiceAssistantService.instance.onNavigationRequested =

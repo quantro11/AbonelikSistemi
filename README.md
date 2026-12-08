@@ -1,4 +1,4 @@
-# Abonelik Yöneticisi (`AbonelikSistemi` v2.2.6)
+# Abonelik Yöneticisi (`AbonelikSistemi` v2.3.0)
 
 [![Build & Release](https://github.com/quantro11/AbonelikSistemi/actions/workflows/build-apk.yml/badge.svg)](https://github.com/quantro11/AbonelikSistemi/actions/workflows/build-apk.yml)
 [![Latest Release](https://img.shields.io/github/v/release/quantro11/AbonelikSistemi?label=S%C3%BCr%C3%BCm)](https://github.com/quantro11/AbonelikSistemi/releases/latest)
@@ -9,16 +9,19 @@
 Tamamen **çevrimdışı (offline)**, sunucusuz, reklamsız ve gizlilik öncelikli **Kişisel Finans ve Abonelik Yönetimi** uygulaması (Flutter + SQLite • `targetSdk 36` Google Play Store uyumlu).  
 Paket kimliği: `com.quantro.subscription_manager`
 
-> **Android İndir (`v2.2.6`):** [Doğrudan APK & Google Play AAB Release Sayfası](https://github.com/quantro11/AbonelikSistemi/releases/latest)  
+> **Android İndir (`v2.3.0`):** [Doğrudan APK & Google Play AAB Release Sayfası](https://github.com/quantro11/AbonelikSistemi/releases/latest)  
 > **Google Play Mağaza Paketi:** [store/play_store/PLAY_CONSOLE_BASVURU_PAKETI.md](store/play_store/PLAY_CONSOLE_BASVURU_PAKETI.md) (`512×512` ikon, `1024×500` öne çıkan grafik, 6 adet `1080×1920` ekran görüntüsü ve tüm form metinleri)  
 > **Canlı Web Uygulaması (PWA):** `docs/app.html` — Android ile birebir uyumlu JSON v2 yedekleme (Vercel `vercel.json` + GitHub Pages hazır)  
 > **Gizlilik Politikası:** [PRIVACY_POLICY.md](PRIVACY_POLICY.md) • **Yayınlama Rehberi:** [docs/RELEASE_GUIDE.md](docs/RELEASE_GUIDE.md) • **Değişiklik Günlüğü:** [CHANGELOG.md](CHANGELOG.md)
 
 ---
 
-## Özellikler (`v2.2.6`)
+## Özellikler (`v2.3.0`)
 
 | Modül | Özellikler |
+| :--- | :--- |
+| **Çevrimdışı Otomasyon & Ekstre Eşleştirici** | **Fatura/SMS metninden hızlı form doldurma** + **Banka Ekstresi CSV Eşleştirici** (tekrarlayan ödemeleri güven puanıyla taslak çıkarır, mükerrer kayıtları önler ve denetim günlüğü tutar). |
+| **Özel Kategoriler & Ek Para Birimleri** | Simge ve renk seçmeli sınırsız özel kategori + `TRY`, `USD`, `EUR`, **`GBP (£)`**, **`CHF`** desteği (özel kur yönetimi ve JSON v2 yedek uyumuyla). |
 | :--- | :--- |
 | **Siri & Google Asistan (Tam Yetki)** | **Apple Siri (`AppIntents` & `AppShortcutsProvider`)** ve **Google Assistant (`App Actions` `shortcuts.xml` + Dinamik Kısayollar)** ile sesle abonelik silme (*"Hey Siri, Abonelik Yöneticisi içinde YouTube aboneliğini sil"*), ekleme, iptal/yeniden aktifleştirme, fiyat/bütçe/kur güncelleme, ödeme kaydetme ve tüm finansal sorgular. |
 | **Ana Ekran (Dashboard)** | Büyük puntolu aylık toplam gider, aylık bütçe ilerleme çubuğu ve aşım uyarısı, arama, kategori filtreleri, **sıralama (Yaklaşan / En Pahalı / A–Z)**, iptal/geri alma ve bildirim izin banner'ı. |

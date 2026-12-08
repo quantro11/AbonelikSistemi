@@ -2,6 +2,13 @@
 
 Bu proje [Semantic Versioning](https://semver.org/) standartlarını takip eder.
 
+## [2.3.0] — 2026-12-08 (Çevrimdışı Otomasyon & Veri Aktarımı Sürümü)
+
+### Yeni Özellikler
+- **Fatura / SMS Metninden Hızlı Ekleme (`ReceiptTextParser`):** Banka SMS'i, App Store / Google Play makbuzu veya fatura metni yapıştırıldığında servis adını, tutarı, para birimini, fatura döngüsünü, tarihi ve kategoriyi %100 cihaz içinde otomatik ayrıştırır (`Abonelik Ekle` ekranından tek dokunuşla açılır).
+- **Banka Ekstresi CSV Eşleştirici (`BankStatementImportService` & `BankImportScreen`):** Noktalı virgül/virgül/sekme ayrımlı banka ekstrelerini cihaz içinde analiz eder; tekrarlayan aylık/yıllık abonelik ödemelerini güven puanıyla taslak olarak listeler, mevcut aboneliklerle mükerrer kayıt oluşumunu engeller ve tüm aktarımları denetim günlüğünde saklar.
+- **Özel Kategoriler & Ek Para Birimleri (`GBP`, `CHF`):** 7 yerleşik kategoriye ek olarak simge ve renk seçmeli kalıcı özel kategoriler (JSON v2 yedekleme uyumlu) ile İngiliz Sterlini (`£ GBP`) ve İsviçre Frangı (`CHF`) desteği eklendi (Ayarlar kur düzenleme ve sesli asistan dahil).
+
 ## [2.2.6] — 2026-12-08 (Üretim İmzalama Anahtarı & V1+V2 Uyumluluk Sürümü)
 
 ### İyileştirmeler

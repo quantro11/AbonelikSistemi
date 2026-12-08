@@ -1,3 +1,4 @@
+import '../models/categories.dart';
 import '../models/popular_templates.dart';
 import '../models/subscription.dart';
 
@@ -569,11 +570,19 @@ class AssistantCommandParser {
     }
 
     // 4) Ayarlar: Döviz kuru güncelleme
-    if (RegExp(r'\b(dolar|usd|euro|avro|eur)\s+kuru\w*\b').hasMatch(ascii)) {
+    if (RegExp(
+      r'\b(dolar|usd|euro|avro|eur|sterlin|pound|gbp|frank|chf)\s+kuru\w*\b',
+    ).hasMatch(ascii)) {
       final rate = _extractPrice(norm);
       if (rate != null && rate > 0) {
-        final targetCurrency =
-            RegExp(r'\b(euro|avro|eur)\b').hasMatch(ascii) ? 'EUR' : 'USD';
+        String targetCurrency = 'USD';
+        if (RegExp(r'\b(euro|avro|eur)\b').hasMatch(ascii)) {
+          targetCurrency = 'EUR';
+        } else if (RegExp(r'\b(sterlin|pound|gbp)\b').hasMatch(ascii)) {
+          targetCurrency = 'GBP';
+        } else if (RegExp(r'\b(frank|chf)\b').hasMatch(ascii)) {
+          targetCurrency = 'CHF';
+        }
         return ParsedAssistantCommand(
           action: AssistantActionType.setExchangeRate,
           rawInput: rawInput,
@@ -588,7 +597,7 @@ class AssistantCommandParser {
           r'\b(para\s+birimi\w*|goruntuleme\s+birimi\w*|ana\s+para\s+birimi\w*)\b',
         ).hasMatch(ascii) ||
         RegExp(
-          r'\b(tl|try|turk\s+lirasi|dolar|usd|euro|avro|eur)\s+olarak\s+goster\b',
+          r'\b(tl|try|turk\s+lirasi|dolar|usd|euro|avro|eur|sterlin|pound|gbp|frank|chf)\s+olarak\s+goster\b',
         ).hasMatch(ascii)) {
       final curr = _extractCurrency(norm);
       if (curr != null) {
@@ -1391,7 +1400,7 @@ class AssistantCommandParser {
   static double? _extractPrice(String text) {
     // Önce para birimi ile yan yana duran sayıyı yakala (örn. "149,90 TL", "$20")
     final withCurrency = RegExp(
-      r'(?:(₺|\$|€)\s*(\d+(?:[.,]\d+)?)|(\d+(?:[.,]\d+)?)\s*(?:(?:tl|try|türk\s+lirası|turk\s+lirasi|lira|dolar|usd|dollar|euro|avro|eur)(?![a-z0-9çğıöşüâîû])|₺|\$|€))',
+      r'(?:(₺|\$|€|£)\s*(\d+(?:[.,]\d+)?)|(\d+(?:[.,]\d+)?)\s*(?:(?:tl|try|türk\s+lirası|turk\s+lirasi|lira|dolar|usd|dollar|euro|avro|eur|sterlin|pound|gbp|frank|frang[ıi]|chf)(?![a-z0-9çğıöşüâîû])|₺|\$|€|£))',
     ).firstMatch(text);
     if (withCurrency != null) {
       final numStr = withCurrency.group(2) ?? withCurrency.group(3);
@@ -1414,6 +1423,13 @@ class AssistantCommandParser {
 
   static String? _extractCurrency(String text) {
     final ascii = foldAscii(text);
+    if (text.contains('£') ||
+        RegExp(r'\b(sterlin\w*|pound\w*|gbp|stg)\b').hasMatch(ascii)) {
+      return 'GBP';
+    }
+    if (RegExp(r'\b(frank\w*|frang\w*|chf)\b').hasMatch(ascii)) {
+      return 'CHF';
+    }
     if (text.contains(r'$') ||
         RegExp(r'\b(dolar\w*|usd|dollar\w*)\b').hasMatch(ascii)) {
       return 'USD';
@@ -1443,6 +1459,12 @@ class AssistantCommandParser {
 
   static String? _extractCategory(String text) {
     final ascii = foldAscii(text);
+    for (final custom in CategoryCatalog.custom) {
+      final labelAscii = foldAscii(custom.label);
+      if (labelAscii.isNotEmpty && ascii.contains(labelAscii)) {
+        return custom.key;
+      }
+    }
     if (RegExp(r'\b(muzik|music)\b').hasMatch(ascii)) return 'music';
     if (RegExp(r'\b(video|dizi|film|streaming|sinema)\b').hasMatch(ascii)) {
       return 'video';
@@ -1498,17 +1520,8 @@ class AssistantCommandParser {
 
   static String? _parseCategoryToken(String raw) {
     if (raw.trim().isEmpty) return null;
-    const valid = {
-      'music',
-      'video',
-      'cloud',
-      'games',
-      'fitness',
-      'software',
-      'other',
-    };
-    final lower = raw.trim().toLowerCase();
-    if (valid.contains(lower)) return lower;
+    final found = CategoryCatalog.findByLabelOrKey(raw);
+    if (found != null) return found.key;
     return _extractCategory(raw);
   }
 

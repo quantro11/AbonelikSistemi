@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -6,6 +7,8 @@ import '../database/app_database.dart';
 import '../models/categories.dart';
 import '../models/popular_templates.dart';
 import '../models/subscription.dart';
+import '../services/receipt_text_parser.dart';
+import '../widgets/custom_category_dialog.dart';
 
 /// Yeni abonelik ekleme / mevcut aboneliği düzenleme formu.
 class AddSubscriptionScreen extends StatefulWidget {
@@ -66,10 +69,12 @@ class _AddSubscriptionScreenState extends State<AddSubscriptionScreen> {
     }
     _nameController.text = s.name;
     _priceController.text = s.price.toString();
-    _currency = s.currency;
+    _currency = CurrencyConverter.supportedCurrencies.contains(s.currency)
+        ? s.currency
+        : 'TRY';
     _billingCycle = s.billingCycle;
     _startDate = s.startDate;
-    _category = s.category;
+    _category = CategoryCatalog.byKey(s.category).key;
     _hasTrial = s.trialEndDate != null;
     _trialEndDate = s.trialEndDate ?? DateTime.now().add(const Duration(days: 7));
     _reminderDays = s.reminderDays;
@@ -79,7 +84,9 @@ class _AddSubscriptionScreenState extends State<AddSubscriptionScreen> {
     if (_isEditing) return;
     final prefs = await SharedPreferences.getInstance();
     final preferred = prefs.getString('display_currency');
-    if (preferred != null && mounted) {
+    if (preferred != null &&
+        CurrencyConverter.supportedCurrencies.contains(preferred) &&
+        mounted) {
       setState(() => _currency = preferred);
     }
   }
@@ -177,14 +184,159 @@ class _AddSubscriptionScreenState extends State<AddSubscriptionScreen> {
       _priceController.text = template.defaultPrice.toStringAsFixed(2);
       _currency = template.currency;
       _billingCycle = template.billingCycle;
-      _category = template.category;
+      _category = CategoryCatalog.byKey(template.category).key;
     });
+  }
+
+  Future<void> _openReceiptPasteSheet() async {
+    final textController = TextEditingController();
+    ParsedReceiptDraft preview = const ParsedReceiptDraft();
+
+    final applyDraft = await showModalBottomSheet<ParsedReceiptDraft>(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setModalState) => Padding(
+          padding: EdgeInsets.only(
+            left: 16,
+            right: 16,
+            top: 16,
+            bottom: MediaQuery.of(context).viewInsets.bottom + 16,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Fatura / SMS Metninden Doldur',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    TextButton.icon(
+                      onPressed: () async {
+                        final clip =
+                            await Clipboard.getData(Clipboard.kTextPlain);
+                        final pasted = clip?.text ?? '';
+                        if (pasted.isNotEmpty) {
+                          textController.text = pasted;
+                          setModalState(() {
+                            preview = ReceiptTextParser.parse(pasted);
+                          });
+                        }
+                      },
+                      icon: const Icon(Icons.paste, size: 18),
+                      label: const Text('Panodan Al'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: textController,
+                  maxLines: 4,
+                  decoration: const InputDecoration(
+                    hintText:
+                        'Örn: 08.12.2026 tarihinde NETFLIX.COM işyerinde 189,99 TL harcama...',
+                    border: OutlineInputBorder(),
+                  ),
+                  onChanged: (v) {
+                    setModalState(() {
+                      preview = ReceiptTextParser.parse(v);
+                    });
+                  },
+                ),
+                if (preview.hasUsableData) ...[
+                  const SizedBox(height: 12),
+                  Card(
+                    color: Theme.of(context)
+                        .colorScheme
+                        .surfaceContainerHighest,
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Algılanan Taslak (%${(preview.confidence * 100).round()} güven)',
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          const SizedBox(height: 4),
+                          if (preview.name != null)
+                            Text('Servis: ${preview.name}'),
+                          if (preview.price != null)
+                            Text(
+                              'Tutar: ${preview.price!.toStringAsFixed(2)} ${preview.currency ?? _currency}',
+                            ),
+                          Text(
+                            'Döngü: ${preview.billingCycle == 'yearly' ? 'Yıllık' : 'Aylık'}',
+                          ),
+                          if (preview.date != null)
+                            Text(
+                              'Tarih: ${DateFormat('dd.MM.yyyy').format(preview.date!)}',
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  onPressed: preview.hasUsableData
+                      ? () => Navigator.of(context).pop(preview)
+                      : null,
+                  icon: const Icon(Icons.auto_fix_high),
+                  label: const Text('Formu Otomatik Doldur'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    textController.dispose();
+    if (applyDraft == null || !mounted) return;
+
+    setState(() {
+      if (applyDraft.name != null && applyDraft.name!.isNotEmpty) {
+        _nameController.text = applyDraft.name!;
+      }
+      if (applyDraft.price != null && applyDraft.price! > 0) {
+        _priceController.text = applyDraft.price!.toStringAsFixed(2);
+      }
+      if (applyDraft.currency != null &&
+          CurrencyConverter.supportedCurrencies.contains(applyDraft.currency)) {
+        _currency = applyDraft.currency!;
+      }
+      _billingCycle = applyDraft.billingCycle;
+      _category = CategoryCatalog.byKey(applyDraft.category).key;
+      if (applyDraft.date != null) {
+        _startDate = applyDraft.date!;
+      }
+    });
+  }
+
+  Future<void> _addInlineCustomCategory() async {
+    final created = await showCustomCategoryDialog(context);
+    if (created != null && mounted) {
+      setState(() => _category = created.key);
+    }
   }
 
   Widget _buildQuickTemplates() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        OutlinedButton.icon(
+          onPressed: _openReceiptPasteSheet,
+          icon: const Icon(Icons.receipt_long_outlined),
+          label: const Text('Fatura / SMS Metninden Hızlı Doldur'),
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size.fromHeight(44),
+          ),
+        ),
+        const SizedBox(height: 14),
         Text(
           'Hızlı Şablonlar',
           style: Theme.of(context).textTheme.titleSmall?.copyWith(
@@ -317,33 +469,46 @@ class _AddSubscriptionScreenState extends State<AddSubscriptionScreen> {
               ),
             ),
             const SizedBox(height: 16),
-            InputDecorator(
-              decoration: const InputDecoration(
-                labelText: 'Kategori',
-                border: OutlineInputBorder(),
-                contentPadding:
-                    EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-              ),
-              child: DropdownButton<String>(
-                value: _category,
-                isExpanded: true,
-                underline: const SizedBox.shrink(),
-                items: CategoryCatalog.all.map((c) {
-                  return DropdownMenuItem(
-                    value: c.key,
-                    child: Row(
-                      children: [
-                        Icon(c.icon, color: c.color, size: 20),
-                        const SizedBox(width: 8),
-                        Text(c.label),
-                      ],
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(
+                  child: InputDecorator(
+                    decoration: const InputDecoration(
+                      labelText: 'Kategori',
+                      border: OutlineInputBorder(),
+                      contentPadding:
+                          EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                     ),
-                  );
-                }).toList(),
-                onChanged: (value) {
-                  if (value != null) setState(() => _category = value);
-                },
-              ),
+                    child: DropdownButton<String>(
+                      value: CategoryCatalog.byKey(_category).key,
+                      isExpanded: true,
+                      underline: const SizedBox.shrink(),
+                      items: CategoryCatalog.all.map((c) {
+                        return DropdownMenuItem(
+                          value: c.key,
+                          child: Row(
+                            children: [
+                              Icon(c.icon, color: c.color, size: 20),
+                              const SizedBox(width: 8),
+                              Text(c.label),
+                            ],
+                          ),
+                        );
+                      }).toList(),
+                      onChanged: (value) {
+                        if (value != null) setState(() => _category = value);
+                      },
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                IconButton.outlined(
+                  tooltip: 'Yeni özel kategori',
+                  onPressed: _addInlineCustomCategory,
+                  icon: const Icon(Icons.add),
+                ),
+              ],
             ),
             const SizedBox(height: 16),
             InputDecorator(

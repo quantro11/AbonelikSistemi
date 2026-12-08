@@ -6,6 +6,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../database/app_database.dart';
+import '../models/categories.dart';
 import '../models/payment.dart';
 import '../models/price_history.dart';
 import '../models/subscription.dart';
@@ -332,11 +333,12 @@ class ExportService {
 
   // ---------- JSON yedekleme ----------
 
-  /// Tüm veriyi (abonelikler + ödemeler + fiyat geçmişi) JSON olarak oluşturur.
+  /// Tüm veriyi (abonelikler + ödemeler + fiyat geçmişi + özel kategoriler) JSON olarak oluşturur.
   static Future<String> buildBackupJson() async {
     final subscriptions = await AppDatabase.instance.getSubscriptions();
     final payments = await AppDatabase.instance.getAllPayments();
     final priceHistory = await AppDatabase.instance.getAllPriceHistory();
+    final customCategories = CategoryCatalog.custom;
     return jsonEncode({
       'app': 'subscription_manager',
       'version': 2,
@@ -344,6 +346,8 @@ class ExportService {
       'subscriptions': subscriptions.map((s) => s.toMap()).toList(),
       'payments': payments.map((p) => p.toMap()).toList(),
       'price_history': priceHistory.map((h) => h.toMap()).toList(),
+      if (customCategories.isNotEmpty)
+        'custom_categories': customCategories.map((c) => c.toMap()).toList(),
     });
   }
 
@@ -370,10 +374,20 @@ class ExportService {
       if (item is! Map) continue;
       priceHistory.add(PriceHistory.fromMap(item.cast<String, dynamic>()));
     }
+    final customCategories = <CategoryInfo>[];
+    for (final item
+        in decoded['custom_categories'] as List<dynamic>? ?? const []) {
+      if (item is! Map) continue;
+      final cat = CategoryInfo.fromMap(item.cast<String, dynamic>());
+      if (cat.key.isNotEmpty && cat.label.trim().isNotEmpty) {
+        customCategories.add(cat);
+      }
+    }
     return BackupData(
       subscriptions: subscriptions,
       payments: payments,
       priceHistory: priceHistory,
+      customCategories: customCategories,
     );
   }
 
@@ -409,6 +423,13 @@ class ExportService {
     required bool replace,
   }) async {
     if (replace) await AppDatabase.instance.deleteAllData();
+
+    if (data.customCategories.isNotEmpty || (replace && CategoryCatalog.custom.isNotEmpty)) {
+      await CategoryCatalog.restoreCustomCategories(
+        data.customCategories,
+        replace: replace,
+      );
+    }
 
     final historySubIds = {
       for (final h in data.priceHistory) h.subscriptionId,
@@ -503,11 +524,13 @@ class BackupData {
   final List<Subscription> subscriptions;
   final List<Payment> payments;
   final List<PriceHistory> priceHistory;
+  final List<CategoryInfo> customCategories;
 
   const BackupData({
     required this.subscriptions,
     required this.payments,
     this.priceHistory = const [],
+    this.customCategories = const [],
   });
 }
 

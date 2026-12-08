@@ -163,6 +163,16 @@ void main() {
       final exp = AssistantCommandParser.parse('Takvime aktar');
       expect(exp.action, AssistantActionType.exportData);
       expect(exp.exportFormat, 'ics');
+
+      final gbpRate = AssistantCommandParser.parse('Sterlin kurunu 0,79 yap');
+      expect(gbpRate.action, AssistantActionType.setExchangeRate);
+      expect(gbpRate.currency, 'GBP');
+      expect(gbpRate.price, closeTo(0.79, 0.001));
+
+      final gbpAdd = AssistantCommandParser.parse('Aylık 12 pound Spotify ekle');
+      expect(gbpAdd.action, AssistantActionType.addSubscription);
+      expect(gbpAdd.currency, 'GBP');
+      expect(gbpAdd.price, closeTo(12, 0.001));
     });
   });
 

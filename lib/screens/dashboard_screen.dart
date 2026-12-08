@@ -13,6 +13,7 @@ import '../services/voice_assistant_service.dart';
 import '../services/widget_service.dart';
 import '../widgets/empty_state.dart';
 import 'add_subscription_screen.dart';
+import 'bank_import_screen.dart';
 import 'calendar_screen.dart';
 import 'insights_screen.dart';
 import 'settings_screen.dart';
@@ -232,6 +233,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
     _loadData();
   }
 
+  Future<void> _openBankImport() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const BankImportScreen()),
+    );
+    _loadData();
+  }
+
   Future<bool> _confirmDialog(
     String title,
     String content,
@@ -355,6 +363,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
                               },
                               child: const Text('Filtreyi Kaldır'),
                             ),
+                          IconButton(
+                            tooltip: 'Banka Ekstresinden İçe Aktar',
+                            icon: const Icon(Icons.upload_file_outlined),
+                            onPressed: _openBankImport,
+                          ),
                           PopupMenuButton<_SortOrder>(
                             tooltip: 'Sırala',
                             initialValue: _sortOrder,
